@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -14,7 +13,8 @@ import {
   Eye,
   Ban,
   CheckCircle,
-  XCircle
+  XCircle,
+  Settings
 } from 'lucide-react';
 import {
   Table,
@@ -29,6 +29,10 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useToast } from '@/hooks/use-toast';
 
@@ -36,6 +40,12 @@ const OrganizationsList = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
   const { toast } = useToast();
+
+  const availablePlans = [
+    { id: 'basic', name: 'Basic', price: 299 },
+    { id: 'professional', name: 'Professional', price: 799 },
+    { id: 'enterprise', name: 'Enterprise', price: 1999 }
+  ];
 
   // Mock data with state management
   const [organizations, setOrganizations] = useState([
@@ -103,6 +113,27 @@ const OrganizationsList = () => {
     });
   };
 
+  const handlePlanChange = (orgId: number, newPlan: string) => {
+    const planDetails = availablePlans.find(p => p.id === newPlan);
+    if (!planDetails) return;
+
+    setOrganizations(prev => 
+      prev.map(org => 
+        org.id === orgId ? { 
+          ...org, 
+          plan: planDetails.name,
+          revenue: planDetails.price
+        } : org
+      )
+    );
+
+    const org = organizations.find(o => o.id === orgId);
+    toast({
+      title: "Plan Updated",
+      description: `${org?.name} has been upgraded to ${planDetails.name} plan ($${planDetails.price}/month).`,
+    });
+  };
+
   const handleActivate = (orgId: number) => {
     handleStatusChange(orgId, 'active', 'Activated');
   };
@@ -146,6 +177,19 @@ const OrganizationsList = () => {
         return <Badge className="bg-amber-100 text-amber-800">Expiring Soon</Badge>;
       default:
         return <Badge className="bg-slate-100 text-slate-800">{status}</Badge>;
+    }
+  };
+
+  const getPlanBadge = (plan: string) => {
+    switch (plan.toLowerCase()) {
+      case 'basic':
+        return <Badge variant="outline" className="border-blue-200 text-blue-800">Basic</Badge>;
+      case 'professional':
+        return <Badge variant="outline" className="border-purple-200 text-purple-800">Professional</Badge>;
+      case 'enterprise':
+        return <Badge variant="outline" className="border-amber-200 text-amber-800">Enterprise</Badge>;
+      default:
+        return <Badge variant="outline">{plan}</Badge>;
     }
   };
 
@@ -229,7 +273,7 @@ const OrganizationsList = () => {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="outline">{org.plan}</Badge>
+                    {getPlanBadge(org.plan)}
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center">
@@ -266,6 +310,36 @@ const OrganizationsList = () => {
                           <Eye className="mr-2 h-4 w-4" />
                           View Details
                         </DropdownMenuItem>
+                        
+                        <DropdownMenuSeparator />
+                        
+                        <DropdownMenuSub>
+                          <DropdownMenuSubTrigger>
+                            <Settings className="mr-2 h-4 w-4" />
+                            Change Plan
+                          </DropdownMenuSubTrigger>
+                          <DropdownMenuSubContent className="bg-white">
+                            {availablePlans.map((plan) => (
+                              <DropdownMenuItem
+                                key={plan.id}
+                                onClick={() => handlePlanChange(org.id, plan.id)}
+                                disabled={plan.name === org.plan}
+                              >
+                                <div className="flex flex-col">
+                                  <span className={plan.name === org.plan ? 'font-medium' : ''}>
+                                    {plan.name}
+                                  </span>
+                                  <span className="text-xs text-slate-500">
+                                    ${plan.price}/month
+                                  </span>
+                                </div>
+                              </DropdownMenuItem>
+                            ))}
+                          </DropdownMenuSubContent>
+                        </DropdownMenuSub>
+
+                        <DropdownMenuSeparator />
+
                         {org.status === 'active' && (
                           <DropdownMenuItem onClick={() => handleDeactivate(org.id)}>
                             <Ban className="mr-2 h-4 w-4" />
