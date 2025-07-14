@@ -1,5 +1,5 @@
 
-import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import { useState } from 'react';
 import LoginPage from '@/components/auth/LoginPage';
 import AdminLayout from '@/components/layout/AdminLayout';
@@ -31,21 +31,19 @@ const Index = () => {
   }
 
   return (
-    <Router>
-      <AdminLayout user={user} onLogout={handleLogout}>
-        <Routes>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/dashboard" element={<Dashboard />} />
-          <Route path="/organizations" element={<OrganizationsList />} />
-          <Route path="/organizations/create" element={<CreateOrganization />} />
-          <Route path="/usage" element={<UsageDashboard />} />
-          <Route path="/invoices" element={<InvoiceManagement />} />
-          <Route path="/payment-plans" element={<PaymentPlans />} />
-          <Route path="/subscriptions" element={<SubscriptionTracker />} />
-          <Route path="/admin-users" element={<UserManagement />} />
-        </Routes>
-      </AdminLayout>
-    </Router>
+    <AdminLayout user={user} onLogout={handleLogout}>
+      <Routes>
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/dashboard" element={<Dashboard />} />
+        <Route path="/organizations" element={<OrganizationsList />} />
+        <Route path="/organizations/create" element={<CreateOrganization />} />
+        <Route path="/usage" element={<UsageDashboard />} />
+        <Route path="/invoices" element={<InvoiceManagement />} />
+        <Route path="/payment-plans" element={<PaymentPlans />} />
+        <Route path="/subscriptions" element={<SubscriptionTracker />} />
+        <Route path="/admin-users" element={<UserManagement />} />
+      </Routes>
+    </AdminLayout>
   );
 };
 
