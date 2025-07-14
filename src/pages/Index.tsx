@@ -1,13 +1,51 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { useState } from 'react';
+import LoginPage from '@/components/auth/LoginPage';
+import AdminLayout from '@/components/layout/AdminLayout';
+import Dashboard from '@/components/dashboard/Dashboard';
+import OrganizationsList from '@/components/organizations/OrganizationsList';
+import CreateOrganization from '@/components/organizations/CreateOrganization';
+import UsageDashboard from '@/components/usage/UsageDashboard';
+import InvoiceManagement from '@/components/billing/InvoiceManagement';
+import PaymentPlans from '@/components/billing/PaymentPlans';
+import SubscriptionTracker from '@/components/subscriptions/SubscriptionTracker';
+import UserManagement from '@/components/admin/UserManagement';
 
 const Index = () => {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [user, setUser] = useState(null);
+
+  const handleLogin = (userData: any) => {
+    setIsAuthenticated(true);
+    setUser(userData);
+  };
+
+  const handleLogout = () => {
+    setIsAuthenticated(false);
+    setUser(null);
+  };
+
+  if (!isAuthenticated) {
+    return <LoginPage onLogin={handleLogin} />;
+  }
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
-      <div className="text-center">
-        <h1 className="text-4xl font-bold mb-4">Welcome to Your Blank App</h1>
-        <p className="text-xl text-muted-foreground">Start building your amazing project here!</p>
-      </div>
-    </div>
+    <Router>
+      <AdminLayout user={user} onLogout={handleLogout}>
+        <Routes>
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/organizations" element={<OrganizationsList />} />
+          <Route path="/organizations/create" element={<CreateOrganization />} />
+          <Route path="/usage" element={<UsageDashboard />} />
+          <Route path="/invoices" element={<InvoiceManagement />} />
+          <Route path="/payment-plans" element={<PaymentPlans />} />
+          <Route path="/subscriptions" element={<SubscriptionTracker />} />
+          <Route path="/admin-users" element={<UserManagement />} />
+        </Routes>
+      </AdminLayout>
+    </Router>
   );
 };
 
