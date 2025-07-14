@@ -30,13 +30,15 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useToast } from '@/hooks/use-toast';
 
 const OrganizationsList = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
+  const { toast } = useToast();
 
-  // Mock data
-  const organizations = [
+  // Mock data with state management
+  const [organizations, setOrganizations] = useState([
     {
       id: 1,
       name: 'TechCorp Solutions',
@@ -80,12 +82,50 @@ const OrganizationsList = () => {
       branches: 5,
       activeTerminals: 18,
       plan: 'Professional',
-      status: 'expiring',
+      status: 'blocked',
       lastLogin: '2024-01-15',
       revenue: 799,
       location: 'Seattle, WA'
     },
-  ];
+  ]);
+
+  const handleStatusChange = (orgId: number, newStatus: string, actionName: string) => {
+    setOrganizations(prev => 
+      prev.map(org => 
+        org.id === orgId ? { ...org, status: newStatus } : org
+      )
+    );
+
+    const org = organizations.find(o => o.id === orgId);
+    toast({
+      title: `Organization ${actionName}`,
+      description: `${org?.name} has been ${actionName.toLowerCase()} successfully.`,
+    });
+  };
+
+  const handleActivate = (orgId: number) => {
+    handleStatusChange(orgId, 'active', 'Activated');
+  };
+
+  const handleDeactivate = (orgId: number) => {
+    handleStatusChange(orgId, 'expired', 'Deactivated');
+  };
+
+  const handleBlock = (orgId: number) => {
+    handleStatusChange(orgId, 'blocked', 'Blocked');
+  };
+
+  const handleUnblock = (orgId: number) => {
+    handleStatusChange(orgId, 'active', 'Unblocked');
+  };
+
+  const handleViewDetails = (orgId: number) => {
+    const org = organizations.find(o => o.id === orgId);
+    toast({
+      title: "Organization Details",
+      description: `Viewing details for ${org?.name}`,
+    });
+  };
 
   const filteredOrgs = organizations.filter(org => {
     const matchesSearch = org.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -100,6 +140,8 @@ const OrganizationsList = () => {
         return <Badge className="bg-green-100 text-green-800">Active</Badge>;
       case 'expired':
         return <Badge className="bg-red-100 text-red-800">Expired</Badge>;
+      case 'blocked':
+        return <Badge className="bg-gray-100 text-gray-800">Blocked</Badge>;
       case 'expiring':
         return <Badge className="bg-amber-100 text-amber-800">Expiring Soon</Badge>;
       default:
@@ -137,7 +179,7 @@ const OrganizationsList = () => {
               </div>
             </div>
             <div className="flex gap-2">
-              {['all', 'active', 'expiring', 'expired'].map((status) => (
+              {['all', 'active', 'expired', 'blocked', 'expiring'].map((status) => (
                 <Button
                   key={status}
                   variant={filterStatus === status ? 'default' : 'outline'}
@@ -219,28 +261,38 @@ const OrganizationsList = () => {
                           <MoreHorizontal className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem>
+                      <DropdownMenuContent align="end" className="bg-white">
+                        <DropdownMenuItem onClick={() => handleViewDetails(org.id)}>
                           <Eye className="mr-2 h-4 w-4" />
                           View Details
                         </DropdownMenuItem>
-                        <DropdownMenuItem>
-                          {org.status === 'active' ? (
-                            <>
-                              <Ban className="mr-2 h-4 w-4" />
-                              Deactivate
-                            </>
-                          ) : (
-                            <>
-                              <CheckCircle className="mr-2 h-4 w-4" />
-                              Activate
-                            </>
-                          )}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem className="text-red-600">
-                          <XCircle className="mr-2 h-4 w-4" />
-                          Block Access
-                        </DropdownMenuItem>
+                        {org.status === 'active' && (
+                          <DropdownMenuItem onClick={() => handleDeactivate(org.id)}>
+                            <Ban className="mr-2 h-4 w-4" />
+                            Deactivate
+                          </DropdownMenuItem>
+                        )}
+                        {(org.status === 'expired' || org.status === 'expiring') && (
+                          <DropdownMenuItem onClick={() => handleActivate(org.id)}>
+                            <CheckCircle className="mr-2 h-4 w-4" />
+                            Activate
+                          </DropdownMenuItem>
+                        )}
+                        {org.status !== 'blocked' && (
+                          <DropdownMenuItem 
+                            onClick={() => handleBlock(org.id)}
+                            className="text-red-600"
+                          >
+                            <XCircle className="mr-2 h-4 w-4" />
+                            Block Access
+                          </DropdownMenuItem>
+                        )}
+                        {org.status === 'blocked' && (
+                          <DropdownMenuItem onClick={() => handleUnblock(org.id)}>
+                            <CheckCircle className="mr-2 h-4 w-4" />
+                            Unblock Access
+                          </DropdownMenuItem>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
