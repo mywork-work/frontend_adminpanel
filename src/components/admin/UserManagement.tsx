@@ -6,7 +6,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Plus, Search, Edit, Trash2, Shield, Eye, EyeOff } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { Plus, Search, Edit, Trash2, Shield, UserCheck, UserX } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -27,151 +28,127 @@ import { useToast } from '@/hooks/use-toast';
 
 const UserManagement = () => {
   const [searchTerm, setSearchTerm] = useState('');
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [editingUser, setEditingUser] = useState(null);
+  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const { toast } = useToast();
-
-  // Mock admin users data
-  const [adminUsers, setAdminUsers] = useState([
-    {
-      id: 1,
-      name: 'John Smith',
-      email: 'john@epos.com',
-      role: 'super_admin',
-      permissions: ['full_access'],
-      status: 'active',
-      lastLogin: '2024-01-15 14:30',
-      createdAt: '2023-06-15'
-    },
-    {
-      id: 2,
-      name: 'Sarah Johnson',
-      email: 'sarah@epos.com',
-      role: 'billing_admin',
-      permissions: ['view_invoices', 'manage_billing', 'view_organizations'],
-      status: 'active',
-      lastLogin: '2024-01-14 09:15',
-      createdAt: '2023-08-20'
-    },
-    {
-      id: 3,
-      name: 'Mike Chen',
-      email: 'mike@epos.com',
-      role: 'support_admin',
-      permissions: ['view_organizations', 'view_usage', 'manage_subscriptions'],
-      status: 'active',
-      lastLogin: '2024-01-13 16:45',
-      createdAt: '2023-09-10'
-    },
-    {
-      id: 4,
-      name: 'Lisa Wang',
-      email: 'lisa@epos.com',
-      role: 'view_only',
-      permissions: ['view_dashboard', 'view_organizations', 'view_usage'],
-      status: 'inactive',
-      lastLogin: '2024-01-05 11:20',
-      createdAt: '2023-11-15'
-    },
-  ]);
 
   const [newUser, setNewUser] = useState({
     name: '',
     email: '',
     role: '',
-    permissions: []
+    permissions: {
+      viewOnly: false,
+      billingAccess: false,
+      organizationManagement: false,
+      userManagement: false,
+      systemSettings: false,
+    },
+    active: true,
   });
 
+  // Mock admin users data
+  const [adminUsers] = useState([
+    {
+      id: 1,
+      name: 'Super Admin',
+      email: 'admin@epos.com',
+      role: 'super_admin',
+      status: 'active',
+      lastLogin: '2024-01-15 10:30 AM',
+      permissions: ['All Access'],
+      createdAt: '2023-06-01',
+    },
+    {
+      id: 2,
+      name: 'John Smith',
+      email: 'john@epos.com',
+      role: 'billing_admin',
+      status: 'active',
+      lastLogin: '2024-01-14 03:45 PM',
+      permissions: ['Billing', 'Invoices', 'Payment Plans'],
+      createdAt: '2023-08-15',
+    },
+    {
+      id: 3,
+      name: 'Sarah Johnson',
+      email: 'sarah@epos.com',
+      role: 'support_admin',
+      status: 'active',
+      lastLogin: '2024-01-15 09:15 AM',
+      permissions: ['Organizations', 'View Only'],
+      createdAt: '2023-09-20',
+    },
+    {
+      id: 4,
+      name: 'Mike Wilson',
+      email: 'mike@epos.com',
+      role: 'analyst',
+      status: 'inactive',
+      lastLogin: '2024-01-10 02:20 PM',
+      permissions: ['Usage Analytics', 'Reports'],
+      createdAt: '2023-11-05',
+    },
+  ]);
+
   const roles = [
-    { 
-      value: 'super_admin', 
-      label: 'Super Admin', 
-      permissions: ['full_access'],
-      description: 'Complete system access'
-    },
-    { 
-      value: 'billing_admin', 
-      label: 'Billing Admin', 
-      permissions: ['view_invoices', 'manage_billing', 'view_organizations', 'manage_payment_plans'],
-      description: 'Billing and payment management'
-    },
-    { 
-      value: 'support_admin', 
-      label: 'Support Admin', 
-      permissions: ['view_organizations', 'view_usage', 'manage_subscriptions', 'view_invoices'],
-      description: 'Customer support functions'
-    },
-    { 
-      value: 'view_only', 
-      label: 'View Only', 
-      permissions: ['view_dashboard', 'view_organizations', 'view_usage'],
-      description: 'Read-only access'
-    }
+    { id: 'super_admin', name: 'Super Admin', description: 'Full system access' },
+    { id: 'billing_admin', name: 'Billing Admin', description: 'Billing and payment management' },
+    { id: 'support_admin', name: 'Support Admin', description: 'Organization support and management' },
+    { id: 'analyst', name: 'Analyst', description: 'Analytics and reporting access' },
+    { id: 'viewer', name: 'Viewer', description: 'Read-only access' },
   ];
 
-  const getRoleBadge = (role: string) => {
-    switch (role) {
-      case 'super_admin':
-        return <Badge className="bg-red-100 text-red-800">Super Admin</Badge>;
-      case 'billing_admin':
-        return <Badge className="bg-blue-100 text-blue-800">Billing Admin</Badge>;
-      case 'support_admin':
-        return <Badge className="bg-green-100 text-green-800">Support Admin</Badge>;
-      case 'view_only':
-        return <Badge className="bg-slate-100 text-slate-800">View Only</Badge>;
-      default:
-        return <Badge className="bg-slate-100 text-slate-800">{role}</Badge>;
-    }
+  const getStatusBadge = (status: string) => {
+    return status === 'active' ? (
+      <Badge className="bg-green-100 text-green-800">Active</Badge>
+    ) : (
+      <Badge className="bg-slate-100 text-slate-800">Inactive</Badge>
+    );
   };
 
-  const getStatusBadge = (status: string) => {
-    return status === 'active' ? 
-      <Badge className="bg-green-100 text-green-800">Active</Badge> :
-      <Badge className="bg-slate-100 text-slate-800">Inactive</Badge>;
+  const getRoleBadge = (role: string) => {
+    const colors = {
+      super_admin: 'bg-purple-100 text-purple-800',
+      billing_admin: 'bg-blue-100 text-blue-800',
+      support_admin: 'bg-green-100 text-green-800',
+      analyst: 'bg-amber-100 text-amber-800',
+      viewer: 'bg-slate-100 text-slate-800',
+    };
+    
+    const roleObj = roles.find(r => r.id === role);
+    return (
+      <Badge className={colors[role as keyof typeof colors] || 'bg-slate-100 text-slate-800'}>
+        {roleObj?.name || role}
+      </Badge>
+    );
   };
 
   const handleCreateUser = () => {
-    const selectedRole = roles.find(r => r.value === newUser.role);
-    if (!selectedRole) return;
-
-    const user = {
-      id: Date.now(),
-      ...newUser,
-      permissions: selectedRole.permissions,
-      status: 'active',
-      lastLogin: 'Never',
-      createdAt: new Date().toISOString().split('T')[0]
-    };
-
-    setAdminUsers([...adminUsers, user]);
-    setNewUser({ name: '', email: '', role: '', permissions: [] });
-    setIsDialogOpen(false);
-    
+    // Mock API call
     toast({
-      title: "Admin User Created",
-      description: `${user.name} has been added as ${selectedRole.label}`,
+      title: "User Created",
+      description: `${newUser.name} has been successfully created with ${roles.find(r => r.id === newUser.role)?.name} role.`,
     });
-  };
-
-  const handleToggleStatus = (userId: number) => {
-    setAdminUsers(users => 
-      users.map(user => 
-        user.id === userId 
-          ? { ...user, status: user.status === 'active' ? 'inactive' : 'active' }
-          : user
-      )
-    );
     
-    toast({
-      title: "User Status Updated",
-      description: "Admin user status has been changed",
+    // Reset form
+    setNewUser({
+      name: '',
+      email: '',
+      role: '',
+      permissions: {
+        viewOnly: false,
+        billingAccess: false,
+        organizationManagement: false,
+        userManagement: false,
+        systemSettings: false,
+      },
+      active: true,
     });
+    setIsCreateDialogOpen(false);
   };
 
   const filteredUsers = adminUsers.filter(user =>
     user.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    user.email.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    user.role.toLowerCase().includes(searchTerm.toLowerCase())
+    user.email.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -179,52 +156,57 @@ const UserManagement = () => {
       {/* Header */}
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Super Admin User Management</h1>
-          <p className="text-slate-600">Manage admin users and their permissions</p>
+          <h1 className="text-2xl font-bold text-slate-900">Admin User Management</h1>
+          <p className="text-slate-600">Manage super admin users and their permissions</p>
         </div>
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+        <Dialog open={isCreateDialogOpen} onOpenChange={setIsCreateDialogOpen}>
           <DialogTrigger asChild>
             <Button className="bg-amber-600 hover:bg-amber-700">
               <Plus className="mr-2 h-4 w-4" />
               Add Admin User
             </Button>
           </DialogTrigger>
-          <DialogContent className="max-w-md">
+          <DialogContent className="max-w-2xl">
             <DialogHeader>
               <DialogTitle>Create New Admin User</DialogTitle>
-              <DialogDescription>Add a new administrator with specific permissions</DialogDescription>
+              <DialogDescription>
+                Add a new administrator with specific role and permissions
+              </DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="name">Full Name</Label>
-                <Input
-                  id="name"
-                  value={newUser.name}
-                  onChange={(e) => setNewUser({...newUser, name: e.target.value})}
-                  placeholder="Enter full name"
-                />
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="name">Full Name</Label>
+                  <Input
+                    id="name"
+                    value={newUser.name}
+                    onChange={(e) => setNewUser({...newUser, name: e.target.value})}
+                    placeholder="Enter full name"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email Address</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    value={newUser.email}
+                    onChange={(e) => setNewUser({...newUser, email: e.target.value})}
+                    placeholder="Enter email address"
+                  />
+                </div>
               </div>
+
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  value={newUser.email}
-                  onChange={(e) => setNewUser({...newUser, email: e.target.value})}
-                  placeholder="admin@epos.com"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="role">Role</Label>
+                <Label>Role</Label>
                 <Select value={newUser.role} onValueChange={(value) => setNewUser({...newUser, role: value})}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Select role" />
+                    <SelectValue placeholder="Select a role" />
                   </SelectTrigger>
                   <SelectContent>
                     {roles.map((role) => (
-                      <SelectItem key={role.value} value={role.value}>
+                      <SelectItem key={role.id} value={role.id}>
                         <div>
-                          <div className="font-medium">{role.label}</div>
+                          <div className="font-medium">{role.name}</div>
                           <div className="text-sm text-slate-500">{role.description}</div>
                         </div>
                       </SelectItem>
@@ -232,24 +214,48 @@ const UserManagement = () => {
                   </SelectContent>
                 </Select>
               </div>
-              {newUser.role && (
-                <div className="p-3 bg-slate-50 rounded-lg">
-                  <p className="text-sm font-medium text-slate-700 mb-2">Permissions:</p>
-                  <div className="space-y-1">
-                    {roles.find(r => r.value === newUser.role)?.permissions.map((permission, index) => (
-                      <div key={index} className="flex items-center text-sm text-slate-600">
-                        <Shield className="h-3 w-3 mr-2 text-green-600" />
-                        {permission.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                      </div>
-                    ))}
-                  </div>
+
+              <div className="space-y-3">
+                <Label>Permissions</Label>
+                <div className="space-y-2">
+                  {Object.entries({
+                    viewOnly: 'View Only Access',
+                    billingAccess: 'Billing Management',
+                    organizationManagement: 'Organization Management',
+                    userManagement: 'User Management',
+                    systemSettings: 'System Settings',
+                  }).map(([key, label]) => (
+                    <div key={key} className="flex items-center space-x-2">
+                      <Switch
+                        id={key}
+                        checked={newUser.permissions[key as keyof typeof newUser.permissions]}
+                        onCheckedChange={(checked) => 
+                          setNewUser({
+                            ...newUser, 
+                            permissions: {...newUser.permissions, [key]: checked}
+                          })
+                        }
+                      />
+                      <Label htmlFor={key}>{label}</Label>
+                    </div>
+                  ))}
                 </div>
-              )}
-              <div className="flex justify-end space-x-2">
-                <Button variant="outline" onClick={() => setIsDialogOpen(false)}>
+              </div>
+
+              <div className="flex items-center space-x-2">
+                <Switch
+                  id="active"
+                  checked={newUser.active}
+                  onCheckedChange={(checked) => setNewUser({...newUser, active: checked})}
+                />
+                <Label htmlFor="active">Active User</Label>
+              </div>
+
+              <div className="flex justify-end space-x-2 pt-4">
+                <Button variant="outline" onClick={() => setIsCreateDialogOpen(false)}>
                   Cancel
                 </Button>
-                <Button 
+                <Button
                   onClick={handleCreateUser}
                   className="bg-amber-600 hover:bg-amber-700"
                   disabled={!newUser.name || !newUser.email || !newUser.role}
@@ -277,11 +283,14 @@ const UserManagement = () => {
         </CardContent>
       </Card>
 
-      {/* Admin Users Table */}
+      {/* Users Table */}
       <Card>
         <CardHeader>
-          <CardTitle>Admin Users ({filteredUsers.length})</CardTitle>
-          <CardDescription>Manage super admin accounts and permissions</CardDescription>
+          <CardTitle className="flex items-center">
+            <Shield className="mr-2 h-5 w-5" />
+            Admin Users ({filteredUsers.length})
+          </CardTitle>
+          <CardDescription>Manage administrator accounts and permissions</CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
@@ -289,8 +298,8 @@ const UserManagement = () => {
               <TableRow>
                 <TableHead>User</TableHead>
                 <TableHead>Role</TableHead>
-                <TableHead>Permissions</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Permissions</TableHead>
                 <TableHead>Last Login</TableHead>
                 <TableHead>Created</TableHead>
                 <TableHead className="w-32">Actions</TableHead>
@@ -305,48 +314,48 @@ const UserManagement = () => {
                       <div className="text-sm text-slate-500">{user.email}</div>
                     </div>
                   </TableCell>
-                  <TableCell>{getRoleBadge(user.role)}</TableCell>
                   <TableCell>
-                    <div className="max-w-xs">
-                      <div className="flex flex-wrap gap-1">
-                        {user.permissions.slice(0, 2).map((permission, index) => (
-                          <Badge key={index} variant="outline" className="text-xs">
-                            {permission.replace(/_/g, ' ')}
-                          </Badge>
-                        ))}
-                        {user.permissions.length > 2 && (
-                          <Badge variant="outline" className="text-xs">
-                            +{user.permissions.length - 2} more
-                          </Badge>
-                        )}
-                      </div>
+                    {getRoleBadge(user.role)}
+                  </TableCell>
+                  <TableCell>
+                    {getStatusBadge(user.status)}
+                  </TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap gap-1">
+                      {user.permissions.slice(0, 2).map((permission, index) => (
+                        <Badge key={index} variant="outline" className="text-xs">
+                          {permission}
+                        </Badge>
+                      ))}
+                      {user.permissions.length > 2 && (
+                        <Badge variant="outline" className="text-xs">
+                          +{user.permissions.length - 2} more
+                        </Badge>
+                      )}
                     </div>
                   </TableCell>
-                  <TableCell>{getStatusBadge(user.status)}</TableCell>
                   <TableCell>
-                    <span className="text-sm text-slate-500">{user.lastLogin}</span>
+                    <span className="text-sm text-slate-600">{user.lastLogin}</span>
                   </TableCell>
                   <TableCell>
-                    <span className="text-sm text-slate-500">{user.createdAt}</span>
+                    <span className="text-sm text-slate-600">{user.createdAt}</span>
                   </TableCell>
                   <TableCell>
                     <div className="flex space-x-1">
                       <Button variant="ghost" size="sm">
                         <Edit className="h-4 w-4" />
                       </Button>
-                      <Button 
-                        variant="ghost" 
-                        size="sm"
-                        onClick={() => handleToggleStatus(user.id)}
-                      >
-                        {user.status === 'active' ? (
-                          <EyeOff className="h-4 w-4" />
-                        ) : (
-                          <Eye className="h-4 w-4" />
-                        )}
-                      </Button>
+                      {user.status === 'active' ? (
+                        <Button variant="ghost" size="sm">
+                          <UserX className="h-4 w-4" />
+                        </Button>
+                      ) : (
+                        <Button variant="ghost" size="sm">
+                          <UserCheck className="h-4 w-4" />
+                        </Button>
+                      )}
                       {user.role !== 'super_admin' && (
-                        <Button variant="ghost" size="sm" className="text-red-600">
+                        <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-700">
                           <Trash2 className="h-4 w-4" />
                         </Button>
                       )}
@@ -356,32 +365,6 @@ const UserManagement = () => {
               ))}
             </TableBody>
           </Table>
-        </CardContent>
-      </Card>
-
-      {/* Role Permissions Reference */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Role Permissions Reference</CardTitle>
-          <CardDescription>Overview of permissions for each admin role</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            {roles.map((role) => (
-              <div key={role.value} className="p-4 border rounded-lg">
-                <div className="mb-2">{getRoleBadge(role.value)}</div>
-                <p className="text-sm text-slate-600 mb-3">{role.description}</p>
-                <div className="space-y-1">
-                  {role.permissions.map((permission, index) => (
-                    <div key={index} className="flex items-center text-xs text-slate-500">
-                      <Shield className="h-3 w-3 mr-1 text-green-600" />
-                      {permission.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
         </CardContent>
       </Card>
     </div>

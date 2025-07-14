@@ -4,7 +4,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Search, Download, RefreshCw, Eye, Send, AlertCircle } from 'lucide-react';
+import { Search, Download, Send, Eye, MoreHorizontal, RefreshCw } from 'lucide-react';
 import {
   Table,
   TableBody,
@@ -13,6 +13,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 const InvoiceManagement = () => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -23,57 +29,62 @@ const InvoiceManagement = () => {
     {
       id: 'INV-2024-001',
       organization: 'TechCorp Solutions',
-      amount: 2999.00,
+      amount: 2999,
       status: 'paid',
-      dueDate: '2024-01-15',
-      paidDate: '2024-01-10',
+      issueDate: '2024-01-15',
+      dueDate: '2024-02-15',
+      paidDate: '2024-01-16',
+      plan: 'Enterprise',
       branches: 12,
       terminals: 45,
-      plan: 'Enterprise'
     },
     {
       id: 'INV-2024-002',
       organization: 'RestaurantChain Inc',
-      amount: 1599.00,
+      amount: 1599,
       status: 'paid',
-      dueDate: '2024-01-15',
-      paidDate: '2024-01-12',
+      issueDate: '2024-01-14',
+      dueDate: '2024-02-14',
+      paidDate: '2024-01-14',
+      plan: 'Professional',
       branches: 8,
       terminals: 32,
-      plan: 'Professional'
     },
     {
       id: 'INV-2024-003',
       organization: 'RetailStore Group',
-      amount: 299.00,
-      status: 'failed',
+      amount: 299,
+      status: 'overdue',
+      issueDate: '2023-12-10',
       dueDate: '2024-01-10',
       paidDate: null,
+      plan: 'Basic',
       branches: 3,
       terminals: 12,
-      plan: 'Basic'
     },
     {
       id: 'INV-2024-004',
       organization: 'CoffeeShop Network',
-      amount: 799.00,
+      amount: 799,
       status: 'pending',
-      dueDate: '2024-01-20',
+      issueDate: '2024-01-20',
+      dueDate: '2024-02-20',
       paidDate: null,
+      plan: 'Professional',
       branches: 5,
       terminals: 18,
-      plan: 'Professional'
     },
     {
       id: 'INV-2024-005',
       organization: 'BookStore Chain',
-      amount: 1299.00,
-      status: 'overdue',
-      dueDate: '2024-01-05',
+      amount: 1299,
+      status: 'failed',
+      issueDate: '2024-01-18',
+      dueDate: '2024-02-18',
       paidDate: null,
+      plan: 'Professional',
       branches: 7,
-      terminals: 28,
-      plan: 'Professional'
+      terminals: 25,
     },
   ];
 
@@ -83,10 +94,10 @@ const InvoiceManagement = () => {
         return <Badge className="bg-green-100 text-green-800">Paid</Badge>;
       case 'pending':
         return <Badge className="bg-blue-100 text-blue-800">Pending</Badge>;
-      case 'failed':
-        return <Badge className="bg-red-100 text-red-800">Failed</Badge>;
       case 'overdue':
-        return <Badge className="bg-orange-100 text-orange-800">Overdue</Badge>;
+        return <Badge className="bg-red-100 text-red-800">Overdue</Badge>;
+      case 'failed':
+        return <Badge className="bg-orange-100 text-orange-800">Failed</Badge>;
       default:
         return <Badge className="bg-slate-100 text-slate-800">{status}</Badge>;
     }
@@ -99,11 +110,11 @@ const InvoiceManagement = () => {
     return matchesSearch && matchesFilter;
   });
 
-  const summary = {
+  const stats = {
     total: invoices.reduce((sum, inv) => sum + inv.amount, 0),
     paid: invoices.filter(inv => inv.status === 'paid').reduce((sum, inv) => sum + inv.amount, 0),
     pending: invoices.filter(inv => inv.status === 'pending').reduce((sum, inv) => sum + inv.amount, 0),
-    failed: invoices.filter(inv => inv.status === 'failed' || inv.status === 'overdue').reduce((sum, inv) => sum + inv.amount, 0),
+    overdue: invoices.filter(inv => inv.status === 'overdue').length,
   };
 
   return (
@@ -111,24 +122,24 @@ const InvoiceManagement = () => {
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Invoice Management</h1>
-        <p className="text-slate-600">Track and manage all customer invoices</p>
+        <p className="text-slate-600">Manage invoices and payment tracking</p>
       </div>
 
-      {/* Summary Cards */}
+      {/* Stats Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
         <Card>
           <CardContent className="p-6">
             <div className="text-center">
               <p className="text-sm font-medium text-slate-600">Total Revenue</p>
-              <p className="text-2xl font-bold text-slate-900">${summary.total.toLocaleString()}</p>
+              <p className="text-2xl font-bold text-slate-900">${stats.total.toLocaleString()}</p>
             </div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-6">
             <div className="text-center">
-              <p className="text-sm font-medium text-slate-600">Collected</p>
-              <p className="text-2xl font-bold text-green-600">${summary.paid.toLocaleString()}</p>
+              <p className="text-sm font-medium text-slate-600">Paid</p>
+              <p className="text-2xl font-bold text-green-600">${stats.paid.toLocaleString()}</p>
             </div>
           </CardContent>
         </Card>
@@ -136,15 +147,15 @@ const InvoiceManagement = () => {
           <CardContent className="p-6">
             <div className="text-center">
               <p className="text-sm font-medium text-slate-600">Pending</p>
-              <p className="text-2xl font-bold text-blue-600">${summary.pending.toLocaleString()}</p>
+              <p className="text-2xl font-bold text-blue-600">${stats.pending.toLocaleString()}</p>
             </div>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="p-6">
             <div className="text-center">
-              <p className="text-sm font-medium text-slate-600">Failed/Overdue</p>
-              <p className="text-2xl font-bold text-red-600">${summary.failed.toLocaleString()}</p>
+              <p className="text-sm font-medium text-slate-600">Overdue</p>
+              <p className="text-2xl font-bold text-red-600">{stats.overdue}</p>
             </div>
           </CardContent>
         </Card>
@@ -166,7 +177,7 @@ const InvoiceManagement = () => {
               </div>
             </div>
             <div className="flex gap-2">
-              {['all', 'paid', 'pending', 'failed', 'overdue'].map((status) => (
+              {['all', 'paid', 'pending', 'overdue', 'failed'].map((status) => (
                 <Button
                   key={status}
                   variant={filterStatus === status ? 'default' : 'outline'}
@@ -178,9 +189,6 @@ const InvoiceManagement = () => {
                 </Button>
               ))}
             </div>
-            <Button className="bg-amber-600 hover:bg-amber-700">
-              Generate Invoice
-            </Button>
           </div>
         </CardContent>
       </Card>
@@ -189,7 +197,7 @@ const InvoiceManagement = () => {
       <Card>
         <CardHeader>
           <CardTitle>Invoices ({filteredInvoices.length})</CardTitle>
-          <CardDescription>Complete invoice history and management</CardDescription>
+          <CardDescription>Manage all invoice records and payments</CardDescription>
         </CardHeader>
         <CardContent>
           <Table>
@@ -199,9 +207,9 @@ const InvoiceManagement = () => {
                 <TableHead>Organization</TableHead>
                 <TableHead>Amount</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Issue Date</TableHead>
                 <TableHead>Due Date</TableHead>
-                <TableHead>Paid Date</TableHead>
-                <TableHead>Usage</TableHead>
+                <TableHead>Plan Details</TableHead>
                 <TableHead className="w-32">Actions</TableHead>
               </TableRow>
             </TableHeader>
@@ -218,46 +226,57 @@ const InvoiceManagement = () => {
                     </div>
                   </TableCell>
                   <TableCell>
-                    <span className="font-bold">${invoice.amount.toLocaleString()}</span>
+                    <span className="font-medium">${invoice.amount.toLocaleString()}</span>
                   </TableCell>
-                  <TableCell>{getStatusBadge(invoice.status)}</TableCell>
                   <TableCell>
-                    <span className={invoice.status === 'overdue' ? 'text-red-600 font-medium' : ''}>
+                    {getStatusBadge(invoice.status)}
+                  </TableCell>
+                  <TableCell>
+                    <span className="text-sm">{invoice.issueDate}</span>
+                  </TableCell>
+                  <TableCell>
+                    <span className={`text-sm ${
+                      invoice.status === 'overdue' ? 'text-red-600 font-medium' : ''
+                    }`}>
                       {invoice.dueDate}
                     </span>
                   </TableCell>
                   <TableCell>
-                    {invoice.paidDate ? (
-                      <span className="text-green-600">{invoice.paidDate}</span>
-                    ) : (
-                      <span className="text-slate-400">-</span>
-                    )}
-                  </TableCell>
-                  <TableCell>
-                    <div className="text-sm">
+                    <div className="text-sm text-slate-600">
                       <div>{invoice.branches} branches</div>
-                      <div className="text-slate-500">{invoice.terminals} terminals</div>
+                      <div>{invoice.terminals} terminals</div>
                     </div>
                   </TableCell>
                   <TableCell>
-                    <div className="flex space-x-1">
-                      <Button variant="ghost" size="sm">
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                      <Button variant="ghost" size="sm">
-                        <Download className="h-4 w-4" />
-                      </Button>
-                      {(invoice.status === 'failed' || invoice.status === 'overdue') && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
                         <Button variant="ghost" size="sm">
-                          <RefreshCw className="h-4 w-4" />
+                          <MoreHorizontal className="h-4 w-4" />
                         </Button>
-                      )}
-                      {invoice.status === 'pending' && (
-                        <Button variant="ghost" size="sm">
-                          <Send className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </div>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem>
+                          <Eye className="mr-2 h-4 w-4" />
+                          View Details
+                        </DropdownMenuItem>
+                        <DropdownMenuItem>
+                          <Download className="mr-2 h-4 w-4" />
+                          Download PDF
+                        </DropdownMenuItem>
+                        {invoice.status === 'pending' && (
+                          <DropdownMenuItem>
+                            <Send className="mr-2 h-4 w-4" />
+                            Send Reminder
+                          </DropdownMenuItem>
+                        )}
+                        {(invoice.status === 'failed' || invoice.status === 'overdue') && (
+                          <DropdownMenuItem>
+                            <RefreshCw className="mr-2 h-4 w-4" />
+                            Retry Payment
+                          </DropdownMenuItem>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </TableCell>
                 </TableRow>
               ))}
@@ -265,23 +284,6 @@ const InvoiceManagement = () => {
           </Table>
         </CardContent>
       </Card>
-
-      {/* Alert for failed payments */}
-      {invoices.some(inv => inv.status === 'failed' || inv.status === 'overdue') && (
-        <Card className="border-red-200 bg-red-50">
-          <CardContent className="p-6">
-            <div className="flex items-center space-x-2">
-              <AlertCircle className="h-5 w-5 text-red-600" />
-              <div>
-                <h3 className="font-medium text-red-800">Action Required</h3>
-                <p className="text-sm text-red-700">
-                  You have {invoices.filter(inv => inv.status === 'failed' || inv.status === 'overdue').length} failed or overdue invoices requiring attention.
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 };

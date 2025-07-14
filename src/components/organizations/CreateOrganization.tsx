@@ -1,115 +1,90 @@
 
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Building2, Save, ArrowLeft } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { ArrowLeft, Building2 } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
-import { Link } from 'react-router-dom';
 
 const CreateOrganization = () => {
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [isLoading, setIsLoading] = useState(false);
+
   const [formData, setFormData] = useState({
     businessName: '',
     adminName: '',
     adminEmail: '',
     adminPassword: '',
-    confirmPassword: '',
     phone: '',
     address: '',
-    city: '',
-    state: '',
-    zipCode: '',
     plan: '',
-    branches: '1',
-    notes: ''
+    maxBranches: 1,
+    autoRenew: true,
+    startDate: new Date().toISOString().split('T')[0],
   });
-  const [isLoading, setIsLoading] = useState(false);
-  const { toast } = useToast();
 
   const plans = [
-    { value: 'basic', label: 'Basic (1-3 branches)', price: '$299/month' },
-    { value: 'professional', label: 'Professional (4-10 branches)', price: '$799/month' },
-    { value: 'enterprise', label: 'Enterprise (11+ branches)', price: '$1,999/month' }
+    { id: 'basic', name: 'Basic', price: 299, maxBranches: 3 },
+    { id: 'professional', name: 'Professional', price: 799, maxBranches: 10 },
+    { id: 'enterprise', name: 'Enterprise', price: 1999, maxBranches: 999 },
   ];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
-    if (formData.adminPassword !== formData.confirmPassword) {
-      toast({
-        title: "Password Mismatch",
-        description: "Passwords do not match. Please check and try again.",
-        variant: "destructive",
-      });
-      return;
-    }
-
     setIsLoading(true);
-    
+
     // Mock API call
     setTimeout(() => {
       toast({
-        title: "Organization Created Successfully",
-        description: `${formData.businessName} has been registered and admin credentials sent to ${formData.adminEmail}`,
+        title: "Organization Created",
+        description: `${formData.businessName} has been successfully created with ${formData.plan} plan.`,
       });
       setIsLoading(false);
-      
-      // Reset form
-      setFormData({
-        businessName: '',
-        adminName: '',
-        adminEmail: '',
-        adminPassword: '',
-        confirmPassword: '',
-        phone: '',
-        address: '',
-        city: '',
-        state: '',
-        zipCode: '',
-        plan: '',
-        branches: '1',
-        notes: ''
-      });
+      navigate('/organizations');
     }, 2000);
   };
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (field: string, value: any) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
+
+  const selectedPlan = plans.find(p => p.id === formData.plan);
 
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-4">
-          <Link to="/organizations">
-            <Button variant="outline" size="sm">
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to Organizations
-            </Button>
-          </Link>
-          <div>
-            <h1 className="text-2xl font-bold text-slate-900">Create New Organization</h1>
-            <p className="text-slate-600">Set up a new organization with admin account</p>
-          </div>
+      <div className="flex items-center space-x-4">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => navigate('/organizations')}
+        >
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Back to Organizations
+        </Button>
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Create New Organization</h1>
+          <p className="text-slate-600">Set up a new organization with admin account</p>
         </div>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Business Information */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center">
-              <Building2 className="mr-2 h-5 w-5" />
-              Business Information
-            </CardTitle>
-            <CardDescription>Basic details about the organization</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Business Information */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center">
+                <Building2 className="mr-2 h-5 w-5" />
+                Business Information
+              </CardTitle>
+              <CardDescription>Enter the organization details</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="businessName">Business Name *</Label>
                 <Input
@@ -120,77 +95,47 @@ const CreateOrganization = () => {
                   required
                 />
               </div>
+              
               <div className="space-y-2">
                 <Label htmlFor="phone">Phone Number</Label>
                 <Input
                   id="phone"
                   value={formData.phone}
                   onChange={(e) => handleInputChange('phone', e.target.value)}
-                  placeholder="(555) 123-4567"
+                  placeholder="Enter phone number"
                 />
               </div>
-            </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="address">Address</Label>
-              <Input
-                id="address"
-                value={formData.address}
-                onChange={(e) => handleInputChange('address', e.target.value)}
-                placeholder="Street address"
-              />
-            </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="city">City</Label>
-                <Input
-                  id="city"
-                  value={formData.city}
-                  onChange={(e) => handleInputChange('city', e.target.value)}
-                  placeholder="City"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="state">State</Label>
-                <Input
-                  id="state"
-                  value={formData.state}
-                  onChange={(e) => handleInputChange('state', e.target.value)}
-                  placeholder="State"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="zipCode">ZIP Code</Label>
-                <Input
-                  id="zipCode"
-                  value={formData.zipCode}
-                  onChange={(e) => handleInputChange('zipCode', e.target.value)}
-                  placeholder="12345"
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
 
-        {/* Admin Account */}
-        <Card>
-          <CardHeader>
-            <CardTitle>Admin Account</CardTitle>
-            <CardDescription>Create the primary administrator account</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="address">Business Address</Label>
+                <Input
+                  id="address"
+                  value={formData.address}
+                  onChange={(e) => handleInputChange('address', e.target.value)}
+                  placeholder="Enter business address"
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Admin Account */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Admin Account</CardTitle>
+              <CardDescription>Create the organization administrator</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label htmlFor="adminName">Admin Name *</Label>
                 <Input
                   id="adminName"
                   value={formData.adminName}
                   onChange={(e) => handleInputChange('adminName', e.target.value)}
-                  placeholder="Full name"
+                  placeholder="Enter admin name"
                   required
                 />
               </div>
+
               <div className="space-y-2">
                 <Label htmlFor="adminEmail">Admin Email *</Label>
                 <Input
@@ -198,100 +143,106 @@ const CreateOrganization = () => {
                   type="email"
                   value={formData.adminEmail}
                   onChange={(e) => handleInputChange('adminEmail', e.target.value)}
-                  placeholder="admin@company.com"
+                  placeholder="Enter admin email"
                   required
                 />
               </div>
-            </div>
-            
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+
               <div className="space-y-2">
-                <Label htmlFor="adminPassword">Password *</Label>
+                <Label htmlFor="adminPassword">Admin Password *</Label>
                 <Input
                   id="adminPassword"
                   type="password"
                   value={formData.adminPassword}
                   onChange={(e) => handleInputChange('adminPassword', e.target.value)}
-                  placeholder="Secure password"
+                  placeholder="Enter admin password"
                   required
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="confirmPassword">Confirm Password *</Label>
-                <Input
-                  id="confirmPassword"
-                  type="password"
-                  value={formData.confirmPassword}
-                  onChange={(e) => handleInputChange('confirmPassword', e.target.value)}
-                  placeholder="Confirm password"
-                  required
-                />
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </div>
 
-        {/* Plan & Configuration */}
+        {/* Subscription Plan */}
         <Card>
           <CardHeader>
-            <CardTitle>Plan & Configuration</CardTitle>
-            <CardDescription>Select the appropriate plan and initial setup</CardDescription>
+            <CardTitle>Subscription Plan</CardTitle>
+            <CardDescription>Choose the appropriate plan for this organization</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="plan">Subscription Plan *</Label>
-                <Select value={formData.plan} onValueChange={(value) => handleInputChange('plan', value)}>
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select a plan" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {plans.map((plan) => (
-                      <SelectItem key={plan.value} value={plan.value}>
-                        <div>
-                          <div>{plan.label}</div>
-                          <div className="text-sm text-slate-500">{plan.price}</div>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="branches">Number of Branches</Label>
-                <Input
-                  id="branches"
-                  type="number"
-                  min="1"
-                  value={formData.branches}
-                  onChange={(e) => handleInputChange('branches', e.target.value)}
-                  placeholder="1"
-                />
-              </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {plans.map((plan) => (
+                <div
+                  key={plan.id}
+                  className={`p-4 border rounded-lg cursor-pointer transition-colors ${
+                    formData.plan === plan.id
+                      ? 'border-amber-500 bg-amber-50'
+                      : 'border-slate-200 hover:border-slate-300'
+                  }`}
+                  onClick={() => handleInputChange('plan', plan.id)}
+                >
+                  <div className="text-center">
+                    <h3 className="font-medium text-slate-900">{plan.name}</h3>
+                    <p className="text-2xl font-bold text-slate-900 mt-2">${plan.price}</p>
+                    <p className="text-sm text-slate-500">per month</p>
+                    <p className="text-sm text-slate-600 mt-2">
+                      Up to {plan.maxBranches === 999 ? 'Unlimited' : plan.maxBranches} branches
+                    </p>
+                  </div>
+                </div>
+              ))}
             </div>
-            
-            <div className="space-y-2">
-              <Label htmlFor="notes">Notes (Optional)</Label>
-              <Textarea
-                id="notes"
-                value={formData.notes}
-                onChange={(e) => handleInputChange('notes', e.target.value)}
-                placeholder="Any additional notes or special requirements..."
-                rows={3}
-              />
-            </div>
+
+            {selectedPlan && (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t">
+                <div className="space-y-2">
+                  <Label htmlFor="maxBranches">Max Branches</Label>
+                  <Input
+                    id="maxBranches"
+                    type="number"
+                    value={formData.maxBranches}
+                    onChange={(e) => handleInputChange('maxBranches', parseInt(e.target.value))}
+                    max={selectedPlan.maxBranches}
+                    min={1}
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="startDate">Start Date</Label>
+                  <Input
+                    id="startDate"
+                    type="date"
+                    value={formData.startDate}
+                    onChange={(e) => handleInputChange('startDate', e.target.value)}
+                  />
+                </div>
+
+                <div className="flex items-center space-x-2 pt-6">
+                  <Switch
+                    id="autoRenew"
+                    checked={formData.autoRenew}
+                    onCheckedChange={(checked) => handleInputChange('autoRenew', checked)}
+                  />
+                  <Label htmlFor="autoRenew">Auto-renew subscription</Label>
+                </div>
+              </div>
+            )}
           </CardContent>
         </Card>
 
-        {/* Submit Button */}
+        {/* Actions */}
         <div className="flex justify-end space-x-4">
-          <Button type="button" variant="outline">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => navigate('/organizations')}
+          >
             Cancel
           </Button>
-          <Button 
-            type="submit" 
+          <Button
+            type="submit"
             className="bg-amber-600 hover:bg-amber-700"
-            disabled={isLoading}
+            disabled={isLoading || !formData.businessName || !formData.adminName || !formData.adminEmail || !formData.adminPassword || !formData.plan}
           >
             {isLoading ? (
               <div className="flex items-center">
@@ -299,10 +250,7 @@ const CreateOrganization = () => {
                 Creating...
               </div>
             ) : (
-              <div className="flex items-center">
-                <Save className="mr-2 h-4 w-4" />
-                Create Organization
-              </div>
+              'Create Organization'
             )}
           </Button>
         </div>
