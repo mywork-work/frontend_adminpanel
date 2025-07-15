@@ -5,6 +5,7 @@ import LoginPage from '@/components/auth/LoginPage';
 import AdminLayout from '@/components/layout/AdminLayout';
 import Dashboard from '@/components/dashboard/Dashboard';
 import OrganizationsList from '@/components/organizations/OrganizationsList';
+import OrganizationDetails from '@/components/organizations/OrganizationDetails';
 import CreateOrganization from '@/components/organizations/CreateOrganization';
 import UsageDashboard from '@/components/usage/UsageDashboard';
 import InvoiceManagement from '@/components/billing/InvoiceManagement';
@@ -36,6 +37,7 @@ const Index = () => {
         <Route index element={<Navigate to="/dashboard" replace />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="organizations" element={<OrganizationsList />} />
+        <Route path="organizations/:id" element={<OrganizationDetails />} />
         <Route path="organizations/create" element={<CreateOrganization />} />
         <Route path="usage" element={<UsageDashboard />} />
         <Route path="invoices" element={<InvoiceManagement />} />
