@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -8,10 +7,12 @@ import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { Plus, Edit, Trash2, Check, Building2, Zap } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import CreatePlanModal from './CreatePlanModal';
 
 const PaymentPlans = () => {
   const [isEditing, setIsEditing] = useState(false);
   const [editingPlan, setEditingPlan] = useState(null);
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const { toast } = useToast();
 
   // Mock plans data
@@ -60,6 +61,18 @@ const PaymentPlans = () => {
     setEditingPlan(null);
   };
 
+  const handleCreatePlan = (newPlan: any) => {
+    setPlans([...plans, newPlan]);
+  };
+
+  const handleDeletePlan = (planId: number) => {
+    setPlans(plans.filter(plan => plan.id !== planId));
+    toast({
+      title: "Plan Deleted",
+      description: "Payment plan has been deleted successfully.",
+    });
+  };
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -68,7 +81,10 @@ const PaymentPlans = () => {
           <h1 className="text-2xl font-bold text-slate-900">Payment Plans & Billing Rules</h1>
           <p className="text-slate-600">Manage subscription plans and billing configurations</p>
         </div>
-        <Button className="bg-amber-600 hover:bg-amber-700" onClick={() => setIsEditing(true)}>
+        <Button 
+          className="bg-amber-600 hover:bg-amber-700" 
+          onClick={() => setShowCreateModal(true)}
+        >
           <Plus className="mr-2 h-4 w-4" />
           Create New Plan
         </Button>
@@ -95,6 +111,14 @@ const PaymentPlans = () => {
                 <div className="flex space-x-1">
                   <Button variant="ghost" size="sm" onClick={() => setEditingPlan(plan)}>
                     <Edit className="h-4 w-4" />
+                  </Button>
+                  <Button 
+                    variant="ghost" 
+                    size="sm" 
+                    onClick={() => handleDeletePlan(plan.id)}
+                    className="text-red-600 hover:text-red-700"
+                  >
+                    <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
               </div>
@@ -236,6 +260,13 @@ const PaymentPlans = () => {
           </div>
         </CardContent>
       </Card>
+
+      {/* Create Plan Modal */}
+      <CreatePlanModal
+        open={showCreateModal}
+        onOpenChange={setShowCreateModal}
+        onPlanCreated={handleCreatePlan}
+      />
     </div>
   );
 };
