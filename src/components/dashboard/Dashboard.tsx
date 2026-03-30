@@ -1,58 +1,111 @@
-
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Building2, DollarSign, Activity, AlertTriangle } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, LineChart, Line, PieChart, Pie, Cell } from 'recharts';
+import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
+import { useQuery } from '@tanstack/react-query';
+
+const fetchDashboardData = async () => {
+  const response = await fetch('http://72.60.28.176:8081/api/auth/deshbord');
+  if (!response.ok) {
+    throw new Error('Network response was not ok');
+  }
+  return response.json();
+};
 
 const Dashboard = () => {
-  // Mock data
+  const { data, isLoading, error } = useQuery({
+    queryKey: ['dashboard'],
+    queryFn: fetchDashboardData
+  });
+
+  if (isLoading) {
+    return <div className="flex justify-center items-center h-screen">Loading...</div>;
+  }
+
+  if (error) {
+    return <div className="flex justify-center items-center h-screen text-red-500">Error: {error.message}</div>;
+  }
+
+  // Stats data from API
   const stats = [
     {
       title: 'Total Organizations',
-      value: '1,234',
-      change: '+12.5%',
+      value: data?.totals?.totalOrganizations || 0,
+      change: '+0%', // You might want to calculate this from previous data
       icon: Building2,
       color: 'text-blue-600',
       bgColor: 'bg-blue-100'
     },
     {
-      title: 'Active Terminals Today',
-      value: '5,678',
-      change: '+8.2%',
+      title: 'Total Paid Invoices',
+      value: data?.totals?.totalPaidInvoices || 0,
+      change: '+0%',
       icon: Activity,
       color: 'text-green-600',
       bgColor: 'bg-green-100'
     },
     {
       title: 'Monthly Revenue',
-      value: '$89,456',
-      change: '+15.3%',
+      value: `PKR${data?.totals?.totalRevenue?.toFixed(2) || '0.00'}`,
+      change: '+0%',
       icon: DollarSign,
       color: 'text-amber-600',
       bgColor: 'bg-amber-100'
     },
     {
-      title: 'Failed Invoices',
-      value: '23',
-      change: '-5.4%',
+      title: 'Overdue Invoices',
+      value: data?.totals?.totalOverdueInvoices || 0,
+      change: '+0%',
       icon: AlertTriangle,
       color: 'text-red-600',
       bgColor: 'bg-red-100'
     }
   ];
 
-  const monthlyData = [
-    { month: 'Jan', revenue: 65000, orgs: 980 },
-    { month: 'Feb', revenue: 72000, orgs: 1050 },
-    { month: 'Mar', revenue: 78000, orgs: 1120 },
-    { month: 'Apr', revenue: 83000, orgs: 1180 },
-    { month: 'May', revenue: 89000, orgs: 1234 },
+  // Format monthly revenue data for chart
+  const monthlyData = data?.monthlyRevenue?.map(item => ({
+    month: item.month.split('-')[1], // Just show the month part (e.g., "07")
+    revenue: parseFloat(item.totalRevenue),
+    orgs: 0 // This data isn't in the API response, you might need to add it
+  })) || [];
+
+  // Subscription data from API
+  const subscriptionData = [
+    { name: 'Active', value: data?.subscriptionStatus?.totalActive || 0, color: '#10b981' },
+    { name: 'Expiring Soon', value: data?.subscriptionStatus?.totalExpiringSoon || 0, color: '#f59e0b' },
+    { name: 'Expired', value: data?.subscriptionStatus?.totalExpired || 0, color: '#ef4444' },
   ];
 
-  const subscriptionData = [
-    { name: 'Active', value: 1156, color: '#10b981' },
-    { name: 'Expiring Soon', value: 45, color: '#f59e0b' },
-    { name: 'Expired', value: 33, color: '#ef4444' },
+  // Format recent activity data
+  const recentActivities = [
+    ...(data?.recentActivity?.recentPaidInvoices?.map(invoice => ({
+      type: 'Payment Received',
+      message: `Invoice #${invoice.invoiceNumber} paid $${invoice.amount}`,
+      time: 'Recently', // You might want to format the actual date
+      color: 'bg-blue-100 text-blue-800'
+    })) || []),
+    ...(data?.recentActivity?.recentOverdueInvoices?.map(invoice => ({
+      type: 'Invoice Failed',
+      message: `Invoice #${invoice.invoiceNumber} overdue - $${invoice.amount}`,
+      time: 'Recently',
+      color: 'bg-red-100 text-red-800'
+    })) || []),
+    ...(data?.recentActivity?.recentExpiringUsers?.map(user => ({
+      type: 'Subscription Expiring',
+      message: `${user.businessName}'s subscription expires soon`,
+      time: 'Recently',
+      color: 'bg-amber-100 text-amber-800'
+    })) || [])
   ];
+
+  // If no recent activities, show a default message
+  if (recentActivities.length === 0) {
+    recentActivities.push({
+      type: 'No Recent Activity',
+      message: 'There has been no recent activity to display',
+      time: '',
+      color: 'bg-slate-100 text-slate-800'
+    });
+  }
 
   return (
     <div className="space-y-8">
@@ -84,8 +137,8 @@ const Dashboard = () => {
         {/* Revenue Chart */}
         <Card>
           <CardHeader>
-            <CardTitle>Revenue & Growth Trend</CardTitle>
-            <CardDescription>Monthly revenue and organization count</CardDescription>
+            <CardTitle>Revenue Trend</CardTitle>
+            <CardDescription>Monthly revenue</CardDescription>
           </CardHeader>
           <CardContent>
             <ResponsiveContainer width="100%" height={300}>
@@ -93,12 +146,8 @@ const Dashboard = () => {
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis dataKey="month" />
                 <YAxis />
-                <Tooltip formatter={(value, name) => [
-                  name === 'revenue' ? `$${value.toLocaleString()}` : value,
-                  name === 'revenue' ? 'Revenue' : 'Organizations'
-                ]} />
+                <Tooltip formatter={(value) => [`$${value.toLocaleString()}`, 'Revenue']} />
                 <Bar dataKey="revenue" fill="#3b82f6" />
-                <Bar dataKey="orgs" fill="#10b981" />
               </BarChart>
             </ResponsiveContainer>
           </CardContent>
@@ -155,19 +204,14 @@ const Dashboard = () => {
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
-            {[
-              { type: 'New Organization', message: 'TechCorp registered with 5 branches', time: '2 minutes ago', color: 'bg-green-100 text-green-800' },
-              { type: 'Payment Received', message: 'RestaurantChain paid $1,299 for monthly subscription', time: '15 minutes ago', color: 'bg-blue-100 text-blue-800' },
-              { type: 'Invoice Failed', message: 'RetailStore payment failed - card declined', time: '1 hour ago', color: 'bg-red-100 text-red-800' },
-              { type: 'Subscription Expiring', message: 'CoffeeShop subscription expires in 3 days', time: '2 hours ago', color: 'bg-amber-100 text-amber-800' },
-            ].map((activity, index) => (
+            {recentActivities.map((activity, index) => (
               <div key={index} className="flex items-center space-x-4 p-4 bg-slate-50 rounded-lg">
                 <div className={`px-2 py-1 rounded-full text-xs font-medium ${activity.color}`}>
                   {activity.type}
                 </div>
                 <div className="flex-1">
                   <p className="text-sm text-slate-900">{activity.message}</p>
-                  <p className="text-xs text-slate-500">{activity.time}</p>
+                  {activity.time && <p className="text-xs text-slate-500">{activity.time}</p>}
                 </div>
               </div>
             ))}

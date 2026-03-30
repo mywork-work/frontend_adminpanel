@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -13,64 +12,73 @@ import { Plus, Minus } from 'lucide-react';
 interface CreatePlanModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onPlanCreated: (plan: any) => void;
+  onPlanCreated: (plan: Omit<Plan, 'id'>) => Promise<void>;
 }
 
 const CreatePlanModal = ({ open, onOpenChange, onPlanCreated }: CreatePlanModalProps) => {
   const [formData, setFormData] = useState({
-    name: '',
-    price: '',
+    planName: '',
+    monthlyPrice: '',
     maxBranches: '',
     gracePeriod: '7',
     lateFee: '25',
     active: true,
   });
   const [features, setFeatures] = useState(['']);
-  const [addOns, setAddOns] = useState(['']);
+  const [addons, setAddons] = useState(['']);
+  const [isSubmitting, setIsSubmitting] = useState(false);
   const { toast } = useToast();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setIsSubmitting(true);
     
-    if (!formData.name || !formData.price || !formData.maxBranches) {
+    if (!formData.planName || !formData.monthlyPrice || !formData.maxBranches) {
       toast({
         title: "Validation Error",
         description: "Please fill in all required fields.",
         variant: "destructive",
       });
+      setIsSubmitting(false);
       return;
     }
 
-    const newPlan = {
-      id: Date.now(), // Simple ID generation for demo
-      name: formData.name,
-      price: parseInt(formData.price),
-      maxBranches: formData.maxBranches === '999' ? 999 : parseInt(formData.maxBranches),
-      features: features.filter(f => f.trim() !== ''),
-      addOns: addOns.filter(a => a.trim() !== ''),
-      active: formData.active,
-      gracePeriod: parseInt(formData.gracePeriod),
-      lateFee: parseInt(formData.lateFee),
-    };
+    try {
+      const newPlan = {
+        planName: formData.planName,
+        monthlyPrice: parseFloat(formData.monthlyPrice),
+        maxBranches: formData.maxBranches === '999' ? 999 : parseInt(formData.maxBranches),
+        features: features.filter(f => f.trim() !== ''),
+        addons: addons.filter(a => a.trim() !== ''),
+        active: formData.active,
+        gracePeriod: parseInt(formData.gracePeriod),
+        lateFee: parseFloat(formData.lateFee),
+      };
 
-    onPlanCreated(newPlan);
-    toast({
-      title: "Plan Created",
-      description: `${formData.name} plan has been created successfully.`,
-    });
-    
-    // Reset form
-    setFormData({
-      name: '',
-      price: '',
-      maxBranches: '',
-      gracePeriod: '7',
-      lateFee: '25',
-      active: true,
-    });
-    setFeatures(['']);
-    setAddOns(['']);
-    onOpenChange(false);
+      await onPlanCreated(newPlan);
+      
+      // Reset form
+      setFormData({
+        planName: '',
+        monthlyPrice: '',
+        maxBranches: '',
+        gracePeriod: '7',
+        lateFee: '25',
+        active: true,
+      });
+      setFeatures(['']);
+      setAddons(['']);
+      onOpenChange(false);
+    } catch (error) {
+      console.error('Create error:', error);
+      toast({
+        title: "Error",
+        description: "Failed to create plan",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const addFeature = () => {
@@ -89,20 +97,20 @@ const CreatePlanModal = ({ open, onOpenChange, onPlanCreated }: CreatePlanModalP
     setFeatures(newFeatures);
   };
 
-  const addAddOn = () => {
-    setAddOns([...addOns, '']);
+  const addAddon = () => {
+    setAddons([...addons, '']);
   };
 
-  const removeAddOn = (index: number) => {
-    if (addOns.length > 1) {
-      setAddOns(addOns.filter((_, i) => i !== index));
+  const removeAddon = (index: number) => {
+    if (addons.length > 1) {
+      setAddons(addons.filter((_, i) => i !== index));
     }
   };
 
-  const updateAddOn = (index: number, value: string) => {
-    const newAddOns = [...addOns];
-    newAddOns[index] = value;
-    setAddOns(newAddOns);
+  const updateAddon = (index: number, value: string) => {
+    const newAddons = [...addons];
+    newAddons[index] = value;
+    setAddons(newAddons);
   };
 
   return (
@@ -116,29 +124,30 @@ const CreatePlanModal = ({ open, onOpenChange, onPlanCreated }: CreatePlanModalP
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-6">
-          {/* Basic Information */}
           <Card>
             <CardContent className="pt-6 space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <Label htmlFor="name">Plan Name *</Label>
+                  <Label htmlFor="planName">Plan Name *</Label>
                   <Input
-                    id="name"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    id="planName"
+                    value={formData.planName}
+                    onChange={(e) => setFormData({ ...formData, planName: e.target.value })}
                     placeholder="e.g., Premium"
                     required
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="price">Monthly Price ($) *</Label>
+                  <Label htmlFor="monthlyPrice">Monthly Price ($) *</Label>
                   <Input
-                    id="price"
+                    id="monthlyPrice"
                     type="number"
-                    value={formData.price}
-                    onChange={(e) => setFormData({ ...formData, price: e.target.value })}
+                    value={formData.monthlyPrice}
+                    onChange={(e) => setFormData({ ...formData, monthlyPrice: e.target.value })}
                     placeholder="799"
                     required
+                    min="0"
+                    step="0.01"
                   />
                 </div>
               </div>
@@ -172,6 +181,7 @@ const CreatePlanModal = ({ open, onOpenChange, onPlanCreated }: CreatePlanModalP
                     type="number"
                     value={formData.gracePeriod}
                     onChange={(e) => setFormData({ ...formData, gracePeriod: e.target.value })}
+                    min="0"
                   />
                 </div>
                 <div className="space-y-2">
@@ -181,13 +191,14 @@ const CreatePlanModal = ({ open, onOpenChange, onPlanCreated }: CreatePlanModalP
                     type="number"
                     value={formData.lateFee}
                     onChange={(e) => setFormData({ ...formData, lateFee: e.target.value })}
+                    min="0"
+                    step="0.01"
                   />
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          {/* Features */}
           <Card>
             <CardContent className="pt-6 space-y-4">
               <div className="flex justify-between items-center">
@@ -213,24 +224,23 @@ const CreatePlanModal = ({ open, onOpenChange, onPlanCreated }: CreatePlanModalP
             </CardContent>
           </Card>
 
-          {/* Add-ons */}
           <Card>
             <CardContent className="pt-6 space-y-4">
               <div className="flex justify-between items-center">
                 <Label>Available Add-ons</Label>
-                <Button type="button" variant="outline" size="sm" onClick={addAddOn}>
+                <Button type="button" variant="outline" size="sm" onClick={addAddon}>
                   <Plus className="h-4 w-4" />
                 </Button>
               </div>
-              {addOns.map((addon, index) => (
+              {addons.map((addon, index) => (
                 <div key={index} className="flex gap-2">
                   <Input
                     value={addon}
-                    onChange={(e) => updateAddOn(index, e.target.value)}
+                    onChange={(e) => updateAddon(index, e.target.value)}
                     placeholder="e.g., Cloud Backup: $49/month"
                   />
-                  {addOns.length > 1 && (
-                    <Button type="button" variant="outline" size="sm" onClick={() => removeAddOn(index)}>
+                  {addons.length > 1 && (
+                    <Button type="button" variant="outline" size="sm" onClick={() => removeAddon(index)}>
                       <Minus className="h-4 w-4" />
                     </Button>
                   )}
@@ -239,13 +249,21 @@ const CreatePlanModal = ({ open, onOpenChange, onPlanCreated }: CreatePlanModalP
             </CardContent>
           </Card>
 
-          {/* Actions */}
           <div className="flex justify-end space-x-4">
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+            <Button 
+              type="button" 
+              variant="outline" 
+              onClick={() => onOpenChange(false)}
+              disabled={isSubmitting}
+            >
               Cancel
             </Button>
-            <Button type="submit" className="bg-amber-600 hover:bg-amber-700">
-              Create Plan
+            <Button 
+              type="submit" 
+              className="bg-amber-600 hover:bg-amber-700"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? 'Creating...' : 'Create Plan'}
             </Button>
           </div>
         </form>

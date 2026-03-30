@@ -1,20 +1,19 @@
-
-import { useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
-import { 
-  Crown, 
-  LayoutDashboard, 
-  Building2, 
-  BarChart3, 
-  FileText, 
-  CreditCard, 
-  Calendar, 
-  Users, 
+import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { Button } from "@/components/ui/button";
+import {
+  Crown,
+  LayoutDashboard,
+  Building2,
+  BarChart3,
+  FileText,
+  CreditCard,
+  Calendar,
+  Users,
   LogOut,
   Menu,
-  X
-} from 'lucide-react';
+  X,
+} from "lucide-react";
 
 interface AdminLayoutProps {
   children: React.ReactNode;
@@ -27,13 +26,13 @@ const AdminLayout = ({ children, user, onLogout }: AdminLayoutProps) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const navigation = [
-    { name: 'Dashboard', href: '/dashboard', icon: LayoutDashboard },
-    { name: 'Organizations', href: '/organizations', icon: Building2 },
-    { name: 'Usage Analytics', href: '/usage', icon: BarChart3 },
-    { name: 'Invoices', href: '/invoices', icon: FileText },
-    { name: 'Payment Plans', href: '/payment-plans', icon: CreditCard },
-    { name: 'Subscriptions', href: '/subscriptions', icon: Calendar },
-    { name: 'Admin Users', href: '/admin-users', icon: Users },
+    { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
+    { name: "Organizations", href: "/organizations", icon: Building2 },
+    { name: "Usage Analytics", href: "/usage", icon: BarChart3 },
+    { name: "Invoices", href: "/invoices", icon: FileText },
+    { name: "Payment Plans", href: "/payment-plans", icon: CreditCard },
+    { name: "Subscriptions", href: "/subscriptions", icon: Calendar },
+    { name: "Admin Users", href: "/admin-users", icon: Users },
   ];
 
   const isActive = (href: string) => location.pathname === href;
@@ -42,20 +41,25 @@ const AdminLayout = ({ children, user, onLogout }: AdminLayoutProps) => {
     <div className="min-h-screen bg-slate-50">
       {/* Mobile sidebar backdrop */}
       {sidebarOpen && (
-        <div 
+        <div
           className="fixed inset-0 z-40 bg-black bg-opacity-50 lg:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* Sidebar */}
-      <div className={`fixed inset-y-0 left-0 z-50 w-64 bg-gradient-to-b from-slate-900 to-slate-800 transform transition-transform duration-200 ease-in-out lg:translate-x-0 ${
-        sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-      }`}>
-        <div className="flex items-center justify-between h-16 px-6 border-b border-slate-700">
+      <div
+        className={`fixed inset-y-0 left-0 z-50 w-56 bg-gradient-to-b from-slate-900 to-slate-800 transform transition-transform duration-200 ease-in-out lg:translate-x-0 ${
+          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between h-16 px-4 border-b border-slate-700">
           <div className="flex items-center">
-            <Crown className="h-8 w-8 text-amber-400" />
-            <span className="ml-2 text-lg font-bold text-white">Crown Control</span>
+            <Crown className="h-7 w-7 text-amber-400" />
+            <span className="ml-2 text-lg font-bold tracking-wide text-white">
+              Sello<span className="text-amber-400"></span> Soft
+            </span>
           </div>
           <Button
             variant="ghost"
@@ -67,29 +71,35 @@ const AdminLayout = ({ children, user, onLogout }: AdminLayoutProps) => {
           </Button>
         </div>
 
-        <nav className="mt-8 px-4">
-          <ul className="space-y-2">
-            {navigation.map((item) => {
-              const Icon = item.icon;
-              return (
-                <li key={item.name}>
-                  <Link
-                    to={item.href}
-                    className={`flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-colors ${
-                      isActive(item.href)
-                        ? 'bg-amber-600 text-white'
-                        : 'text-slate-300 hover:bg-slate-700 hover:text-white'
-                    }`}
-                    onClick={() => setSidebarOpen(false)}
-                  >
-                    <Icon className="mr-3 h-5 w-5" />
-                    {item.name}
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-        </nav>
+        {/* Scrollable Navigation with nice scrollbar */}
+        <div
+          className="flex-1 overflow-y-auto px-3 mt-4 scrollbar-thin scrollbar-thumb-slate-600 scrollbar-track-slate-800"
+          style={{ height: "calc(100vh - 190px)" }}
+        >
+          <nav>
+            <ul className="space-y-2">
+              {navigation.map((item) => {
+                const Icon = item.icon;
+                return (
+                  <li key={item.name}>
+                    <Link
+                      to={item.href}
+                      className={`flex items-center px-4 py-3 text-sm font-medium rounded-lg transition-colors ${
+                        isActive(item.href)
+                          ? "bg-amber-600 text-white"
+                          : "text-slate-300 hover:bg-slate-700 hover:text-white"
+                      }`}
+                      onClick={() => setSidebarOpen(false)}
+                    >
+                      <Icon className="mr-3 h-5 w-5" />
+                      {item.name}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+        </div>
 
         {/* User info and logout */}
         <div className="absolute bottom-0 left-0 right-0 p-4 border-t border-slate-700">
@@ -115,7 +125,7 @@ const AdminLayout = ({ children, user, onLogout }: AdminLayoutProps) => {
       </div>
 
       {/* Main content */}
-      <div className="lg:ml-64">
+      <div className="lg:ml-56">
         {/* Top bar */}
         <div className="bg-white shadow-sm border-b border-slate-200">
           <div className="flex items-center justify-between h-16 px-6">
@@ -128,15 +138,15 @@ const AdminLayout = ({ children, user, onLogout }: AdminLayoutProps) => {
               <Menu className="h-5 w-5" />
             </Button>
             <div className="flex items-center space-x-4">
-              <span className="text-sm text-slate-600">Welcome back, {user?.name}</span>
+              <span className="text-sm text-slate-600">
+                Welcome back, {user?.name}
+              </span>
             </div>
           </div>
         </div>
 
         {/* Page content */}
-        <main className="p-6">
-          {children}
-        </main>
+        <main className="p-6 pb-32">{children}</main>
       </div>
     </div>
   );

@@ -1,10 +1,12 @@
-
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
 import { Search, Calendar, Send, Pause, Play, AlertTriangle } from 'lucide-react';
+import { useToast } from '@/hooks/use-toast';
+import { authAPI } from '@/services/api';
 import {
   Table,
   TableBody,
@@ -14,90 +16,126 @@ import {
   TableRow,
 } from '@/components/ui/table';
 
+interface SubscriptionData {
+  organization: string;
+  organizationId: number;
+  email: string;
+  address: string;
+  plan: string;
+  branches: number;
+  revenue: string;
+  planStatus: string;
+  expireDate: string;
+  status: string;
+}
+
+interface SubscriptionResponse {
+  summary: {
+    totalUsers: number;
+    usersWithPlan: number;
+    activePlans: number;
+    expiredPlans: number;
+    expiringPlans: number;
+  };
+  subscriptions: SubscriptionData[];
+}
+
 const SubscriptionTracker = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
 
-  // Mock subscription data
-  const subscriptions = [
-    {
-      id: 1,
-      organization: 'TechCorp Solutions',
-      plan: 'Enterprise',
-      startDate: '2023-06-15',
-      endDate: '2024-06-15',
-      status: 'active',
-      daysUntilExpiry: 156,
-      autoRenew: true,
-      amount: 2999,
-      branches: 12,
-      lastPayment: '2024-01-15'
+  const updateStatusMutation = useMutation({
+    mutationFn: ({ email, planStatus }: { email: string; planStatus: string }) =>
+      authAPI.updatePlanStatus(email, planStatus),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['subscriptions'] });
+      toast({
+        title: "Success",
+        description: "Plan status updated successfully",
+      });
     },
-    {
-      id: 2,
-      organization: 'RestaurantChain Inc',
-      plan: 'Professional',
-      startDate: '2023-08-01',
-      endDate: '2024-08-01',
-      status: 'active',
-      daysUntilExpiry: 202,
-      autoRenew: true,
-      amount: 1599,
-      branches: 8,
-      lastPayment: '2024-01-14'
+    onError: (error) => {
+      console.error('Update status error:', error);
+      toast({
+        title: "Error",
+        description: "Failed to update plan status",
+        variant: "destructive",
+      });
     },
-    {
-      id: 3,
-      organization: 'RetailStore Group',
-      plan: 'Basic',
-      startDate: '2023-09-10',
-      endDate: '2024-01-10',
-      status: 'expired',
-      daysUntilExpiry: -5,
-      autoRenew: false,
-      amount: 299,
-      branches: 3,
-      lastPayment: '2023-12-10'
-    },
-    {
-      id: 4,
-      organization: 'CoffeeShop Network',
-      plan: 'Professional',
-      startDate: '2023-10-20',
-      endDate: '2024-01-20',
-      status: 'expiring',
-      daysUntilExpiry: 3,
-      autoRenew: true,
-      amount: 799,
-      branches: 5,
-      lastPayment: '2023-12-20'
-    },
-    {
-      id: 5,
-      organization: 'BookStore Chain',
-      plan: 'Professional',
-      startDate: '2023-05-15',
-      endDate: '2024-01-25',
-      status: 'expiring',
-      daysUntilExpiry: 8,
-      autoRenew: false,
-      amount: 1299,
-      branches: 7,
-      lastPayment: '2023-12-15'
-    },
-  ];
+  });
 
-  const getStatusBadge = (status: string, daysUntilExpiry: number) => {
-    if (status === 'expired') {
+  const handleStatusUpdate = (email: string, newStatus: string) => {
+    updateStatusMutation.mutate({ email, planStatus: newStatus });
+  };
+
+  const { data: subscriptionData, isLoading, error, refetch } = useQuery({
+    queryKey: ['subscriptions'],
+    queryFn: authAPI.getSubscriptions,
+  });
+
+  console.log('Subscription data:', subscriptionData);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-600"></div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center">
+          <AlertTriangle className="h-12 w-12 text-red-500 mx-auto mb-4" />
+          <h3 className="text-lg font-semibold text-slate-900 mb-2">Failed to load subscriptions</h3>
+          <p className="text-slate-600 mb-4">There was an error loading the subscription data.</p>
+          <Button onClick={() => refetch()}>Try Again</Button>
+        </div>
+      </div>
+    );
+  }
+
+  const subscriptions = subscriptionData?.subscriptions || [];
+  const summary = subscriptionData?.summary || {
+    totalUsers: 0,
+    usersWithPlan: 0,
+    activePlans: 0,
+    expiredPlans: 0,
+    expiringPlans: 0
+  };
+
+  const getDaysUntilExpiry = (expireDate: string) => {
+    if (expireDate === 'N/A' || !expireDate) return null;
+    
+    const today = new Date();
+    const expiry = new Date(expireDate);
+    const diffTime = expiry.getTime() - today.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    
+    return diffDays;
+  };
+
+  const getStatusBadge = (planStatus: string, daysUntilExpiry: number | null) => {
+    if (planStatus === 'expired' || (daysUntilExpiry !== null && daysUntilExpiry < 0)) {
       return <Badge className="bg-red-100 text-red-800">Expired</Badge>;
     }
-    if (status === 'expiring' || daysUntilExpiry <= 30) {
+    if (planStatus === 'expiring' || (daysUntilExpiry !== null && daysUntilExpiry <= 30)) {
       return <Badge className="bg-amber-100 text-amber-800">Expiring Soon</Badge>;
     }
     return <Badge className="bg-green-100 text-green-800">Active</Badge>;
   };
 
-  const getExpiryText = (daysUntilExpiry: number) => {
+  const getExpiryText = (expireDate: string) => {
+    if (expireDate === 'N/A' || !expireDate) {
+      return 'No expiry date';
+    }
+    
+    const daysUntilExpiry = getDaysUntilExpiry(expireDate);
+    if (daysUntilExpiry === null) return 'No expiry date';
+    
     if (daysUntilExpiry < 0) {
       return `Expired ${Math.abs(daysUntilExpiry)} days ago`;
     }
@@ -110,20 +148,21 @@ const SubscriptionTracker = () => {
     return `${daysUntilExpiry} days remaining`;
   };
 
+  const formatCurrency = (amount: string) => {
+    const numAmount = parseFloat(amount);
+    return `PKR ${numAmount.toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
+
   const filteredSubscriptions = subscriptions.filter(sub => {
     const matchesSearch = sub.organization.toLowerCase().includes(searchTerm.toLowerCase());
+    const daysUntilExpiry = getDaysUntilExpiry(sub.expireDate);
+    
     const matchesFilter = filterStatus === 'all' || 
-                         (filterStatus === 'expiring' && (sub.status === 'expiring' || sub.daysUntilExpiry <= 30)) ||
-                         sub.status === filterStatus;
+                         (filterStatus === 'expiring' && (sub.planStatus === 'expiring' || (daysUntilExpiry !== null && daysUntilExpiry <= 30))) ||
+                         (filterStatus === 'expired' && (sub.planStatus === 'expired' || (daysUntilExpiry !== null && daysUntilExpiry < 0))) ||
+                         (filterStatus === 'active' && sub.planStatus === 'active' && (daysUntilExpiry === null || daysUntilExpiry > 30));
     return matchesSearch && matchesFilter;
   });
-
-  const stats = {
-    total: subscriptions.length,
-    active: subscriptions.filter(sub => sub.status === 'active' && sub.daysUntilExpiry > 30).length,
-    expiring: subscriptions.filter(sub => sub.daysUntilExpiry <= 30 && sub.daysUntilExpiry >= 0).length,
-    expired: subscriptions.filter(sub => sub.status === 'expired' || sub.daysUntilExpiry < 0).length,
-  };
 
   return (
     <div className="space-y-6">
@@ -139,7 +178,7 @@ const SubscriptionTracker = () => {
           <CardContent className="p-6">
             <div className="text-center">
               <p className="text-sm font-medium text-slate-600">Total Subscriptions</p>
-              <p className="text-2xl font-bold text-slate-900">{stats.total}</p>
+              <p className="text-2xl font-bold text-slate-900">{summary.totalUsers}</p>
             </div>
           </CardContent>
         </Card>
@@ -147,7 +186,7 @@ const SubscriptionTracker = () => {
           <CardContent className="p-6">
             <div className="text-center">
               <p className="text-sm font-medium text-slate-600">Active</p>
-              <p className="text-2xl font-bold text-green-600">{stats.active}</p>
+              <p className="text-2xl font-bold text-green-600">{summary.activePlans}</p>
             </div>
           </CardContent>
         </Card>
@@ -155,7 +194,7 @@ const SubscriptionTracker = () => {
           <CardContent className="p-6">
             <div className="text-center">
               <p className="text-sm font-medium text-slate-600">Expiring Soon</p>
-              <p className="text-2xl font-bold text-amber-600">{stats.expiring}</p>
+              <p className="text-2xl font-bold text-amber-600">{summary.expiringPlans}</p>
             </div>
           </CardContent>
         </Card>
@@ -163,7 +202,7 @@ const SubscriptionTracker = () => {
           <CardContent className="p-6">
             <div className="text-center">
               <p className="text-sm font-medium text-slate-600">Expired</p>
-              <p className="text-2xl font-bold text-red-600">{stats.expired}</p>
+              <p className="text-2xl font-bold text-red-600">{summary.expiredPlans}</p>
             </div>
           </CardContent>
         </Card>
@@ -220,83 +259,92 @@ const SubscriptionTracker = () => {
                 <TableHead>Status</TableHead>
                 <TableHead>Expiry Date</TableHead>
                 <TableHead>Days Remaining</TableHead>
-                <TableHead>Auto Renew</TableHead>
-                <TableHead>Amount</TableHead>
+                <TableHead>Revenue</TableHead>
+                <TableHead>Email</TableHead>
                 <TableHead className="w-32">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredSubscriptions.map((subscription) => (
-                <TableRow key={subscription.id}>
-                  <TableCell>
-                    <div>
-                      <div className="font-medium">{subscription.organization}</div>
-                      <div className="text-sm text-slate-500">{subscription.branches} branches</div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <Badge variant="outline">{subscription.plan}</Badge>
-                  </TableCell>
-                  <TableCell>
-                    {getStatusBadge(subscription.status, subscription.daysUntilExpiry)}
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center">
-                      <Calendar className="h-4 w-4 mr-1 text-slate-400" />
-                      {subscription.endDate}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <span className={
-                      subscription.daysUntilExpiry < 0 ? 'text-red-600 font-medium' :
-                      subscription.daysUntilExpiry <= 7 ? 'text-amber-600 font-medium' :
-                      subscription.daysUntilExpiry <= 30 ? 'text-amber-500' :
-                      'text-slate-600'
-                    }>
-                      {getExpiryText(subscription.daysUntilExpiry)}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex items-center">
-                      {subscription.autoRenew ? (
-                        <Badge className="bg-green-100 text-green-800">Enabled</Badge>
-                      ) : (
-                        <Badge className="bg-slate-100 text-slate-800">Disabled</Badge>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    <span className="font-medium">${subscription.amount}</span>
-                    <span className="text-sm text-slate-500">/mo</span>
-                  </TableCell>
-                  <TableCell>
-                    <div className="flex space-x-1">
-                      {subscription.daysUntilExpiry <= 7 && subscription.daysUntilExpiry >= 0 && (
-                        <Button variant="ghost" size="sm">
-                          <Send className="h-4 w-4" />
-                        </Button>
-                      )}
-                      {subscription.status === 'expired' && (
-                        <Button variant="ghost" size="sm">
-                          <Play className="h-4 w-4" />
-                        </Button>
-                      )}
-                      {subscription.status === 'active' && (
-                        <Button variant="ghost" size="sm">
-                          <Pause className="h-4 w-4" />
-                        </Button>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
+              {filteredSubscriptions.map((subscription) => {
+                const daysUntilExpiry = getDaysUntilExpiry(subscription.expireDate);
+                
+                return (
+                  <TableRow key={subscription.organizationId}>
+                    <TableCell>
+                      <div>
+                        <div className="font-medium">{subscription.organization}</div>
+                        <div className="text-sm text-slate-500">{subscription.branches} branches</div>
+                        <div className="text-xs text-slate-400">{subscription.address}</div>
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline">{subscription.plan}</Badge>
+                    </TableCell>
+                    <TableCell>
+                      {getStatusBadge(subscription.planStatus, daysUntilExpiry)}
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex items-center">
+                        <Calendar className="h-4 w-4 mr-1 text-slate-400" />
+                        {subscription.expireDate === 'N/A' ? 'No expiry' : subscription.expireDate}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <span className={
+                        daysUntilExpiry !== null && daysUntilExpiry < 0 ? 'text-red-600 font-medium' :
+                        daysUntilExpiry !== null && daysUntilExpiry <= 7 ? 'text-amber-600 font-medium' :
+                        daysUntilExpiry !== null && daysUntilExpiry <= 30 ? 'text-amber-500' :
+                        'text-slate-600'
+                      }>
+                        {getExpiryText(subscription.expireDate)}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <span className="font-medium">{formatCurrency(subscription.revenue)}</span>
+                      <span className="text-sm text-slate-500">/mo</span>
+                    </TableCell>
+                    <TableCell>
+                      <span className="text-sm text-slate-600">{subscription.email}</span>
+                    </TableCell>
+                    <TableCell>
+                      <div className="flex space-x-1">
+                        {subscription.planStatus === 'active' && (
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => handleStatusUpdate(subscription.email, 'suspended')}
+                            disabled={updateStatusMutation.isPending}
+                          >
+                            <Pause className="h-4 w-4" />
+                          </Button>
+                        )}
+                        {subscription.planStatus === 'suspended' && (
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => handleStatusUpdate(subscription.email, 'active')}
+                            disabled={updateStatusMutation.isPending}
+                          >
+                            <Play className="h-4 w-4" />
+                          </Button>
+                        )}
+                        {daysUntilExpiry !== null && daysUntilExpiry <= 7 && daysUntilExpiry >= 0 && (
+                          <Button variant="ghost" size="sm">
+                            <Send className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
             </TableBody>
           </Table>
         </CardContent>
       </Card>
 
       {/* Alerts */}
-      {stats.expiring > 0 && (
+      {summary.expiringPlans > 0 && (
         <Card className="border-amber-200 bg-amber-50">
           <CardContent className="p-6">
             <div className="flex items-center space-x-2">
@@ -304,7 +352,7 @@ const SubscriptionTracker = () => {
               <div>
                 <h3 className="font-medium text-amber-800">Subscriptions Expiring Soon</h3>
                 <p className="text-sm text-amber-700">
-                  {stats.expiring} subscriptions will expire within the next 30 days. Consider sending renewal reminders.
+                  {summary.expiringPlans} subscriptions will expire within the next 30 days. Consider sending renewal reminders.
                 </p>
               </div>
             </div>
@@ -312,7 +360,7 @@ const SubscriptionTracker = () => {
         </Card>
       )}
 
-      {stats.expired > 0 && (
+      {summary.expiredPlans > 0 && (
         <Card className="border-red-200 bg-red-50">
           <CardContent className="p-6">
             <div className="flex items-center space-x-2">
@@ -320,7 +368,7 @@ const SubscriptionTracker = () => {
               <div>
                 <h3 className="font-medium text-red-800">Expired Subscriptions</h3>
                 <p className="text-sm text-red-700">
-                  {stats.expired} organizations have expired subscriptions and may have suspended access.
+                  {summary.expiredPlans} organizations have expired subscriptions and may have suspended access.
                 </p>
               </div>
             </div>

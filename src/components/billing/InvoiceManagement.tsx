@@ -1,10 +1,12 @@
-
 import { useState } from 'react';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { Search, Download, Send, Eye, MoreHorizontal, RefreshCw } from 'lucide-react';
+import { Search, Download, Send, Eye, MoreHorizontal, RefreshCw, AlertTriangle, CheckCircle } from 'lucide-react';
+import { authAPI } from '@/services/api';
+import { useToast } from '@/hooks/use-toast';
 import {
   Table,
   TableBody,
@@ -19,77 +21,147 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+
+interface Invoice {
+  id: number;
+  invoiceNumber: string;
+  organizationName: string;
+  amount: string;
+  invoiceStatus: string;
+  issueDate: string;
+  dueDate: string;
+  planDetails: {
+    planName: string;
+    totalBranches: number;
+  };
+  createdAt: string;
+  updatedAt: string;
+}
+
+interface InvoiceResponse {
+  invoices: Invoice[];
+  summary: {
+    totalRevenue: string;
+    pendingRevenue: string;
+    paidRevenue: string;
+    totalOverdue: number;
+  };
+}
 
 const InvoiceManagement = () => {
+  console.log('InvoiceManagement component rendering...');
+  
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('all');
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
 
-  // Mock invoice data
-  const invoices = [
-    {
-      id: 'INV-2024-001',
-      organization: 'TechCorp Solutions',
-      amount: 2999,
-      status: 'paid',
-      issueDate: '2024-01-15',
-      dueDate: '2024-02-15',
-      paidDate: '2024-01-16',
-      plan: 'Enterprise',
-      branches: 12,
-      terminals: 45,
+  const { data: invoiceData, isLoading, error, refetch } = useQuery({
+    queryKey: ['invoices'],
+    queryFn: authAPI.getInvoices,
+  });
+
+  const updateStatusMutation = useMutation({
+    mutationFn: ({ invoiceId, status }: { invoiceId: number; status: string }) =>
+      authAPI.updateInvoiceStatus(invoiceId, status),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['invoices'] });
+      toast({
+        title: "Success",
+        description: "Invoice status updated successfully",
+      });
     },
-    {
-      id: 'INV-2024-002',
-      organization: 'RestaurantChain Inc',
-      amount: 1599,
-      status: 'paid',
-      issueDate: '2024-01-14',
-      dueDate: '2024-02-14',
-      paidDate: '2024-01-14',
-      plan: 'Professional',
-      branches: 8,
-      terminals: 32,
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Failed to update invoice status",
+        variant: "destructive",
+      });
+      console.error('Update status error:', error);
     },
-    {
-      id: 'INV-2024-003',
-      organization: 'RetailStore Group',
-      amount: 299,
-      status: 'overdue',
-      issueDate: '2023-12-10',
-      dueDate: '2024-01-10',
-      paidDate: null,
-      plan: 'Basic',
-      branches: 3,
-      terminals: 12,
+  });
+
+  const downloadPDFMutation = useMutation({
+    mutationFn: (invoiceId: number) => authAPI.downloadInvoicePDF(invoiceId),
+    onSuccess: (blob, invoiceId) => {
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.style.display = 'none';
+      a.href = url;
+      a.download = `invoice-${invoiceId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      window.URL.revokeObjectURL(url);
+      document.body.removeChild(a);
+      
+      toast({
+        title: "Success",
+        description: "Invoice PDF downloaded successfully",
+      });
     },
-    {
-      id: 'INV-2024-004',
-      organization: 'CoffeeShop Network',
-      amount: 799,
-      status: 'pending',
-      issueDate: '2024-01-20',
-      dueDate: '2024-02-20',
-      paidDate: null,
-      plan: 'Professional',
-      branches: 5,
-      terminals: 18,
+    onError: (error) => {
+      toast({
+        title: "Error",
+        description: "Failed to download invoice PDF",
+        variant: "destructive",
+      });
+      console.error('Download PDF error:', error);
     },
-    {
-      id: 'INV-2024-005',
-      organization: 'BookStore Chain',
-      amount: 1299,
-      status: 'failed',
-      issueDate: '2024-01-18',
-      dueDate: '2024-02-18',
-      paidDate: null,
-      plan: 'Professional',
-      branches: 7,
-      terminals: 25,
-    },
-  ];
+  });
+
+  console.log('Invoice data:', invoiceData);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-amber-600"></div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex items-center justify-center min-h-[400px]">
+        <div className="text-center">
+          <AlertTriangle className="h-12 w-12 text-red-500 mx-auto mb-4" />
+          <h3 className="text-lg font-semibold text-slate-900 mb-2">Failed to load invoices</h3>
+          <p className="text-slate-600 mb-4">There was an error loading the invoice data.</p>
+          <Button onClick={() => refetch()}>Try Again</Button>
+        </div>
+      </div>
+    );
+  }
+
+  const invoices = invoiceData?.invoices || [];
+  const summary = invoiceData?.summary || {
+    totalRevenue: '0.00',
+    pendingRevenue: '0.00',
+    paidRevenue: '0.00',
+    totalOverdue: 0
+  };
+
+  const formatCurrency = (amount: string) => {
+    const numAmount = parseFloat(amount);
+    return `PKR ${numAmount.toLocaleString('en-PK', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  };
+
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-PK');
+  };
 
   const getStatusBadge = (status: string) => {
-    switch (status) {
+    switch (status.toLowerCase()) {
       case 'paid':
         return <Badge className="bg-green-100 text-green-800">Paid</Badge>;
       case 'pending':
@@ -103,22 +175,25 @@ const InvoiceManagement = () => {
     }
   };
 
+  const handleStatusUpdate = (invoiceId: number, newStatus: string) => {
+    updateStatusMutation.mutate({ invoiceId, status: newStatus });
+  };
+
+  const handleDownloadPDF = (invoiceId: number) => {
+    downloadPDFMutation.mutate(invoiceId);
+  };
+
   const filteredInvoices = invoices.filter(invoice => {
-    const matchesSearch = invoice.organization.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                         invoice.id.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesFilter = filterStatus === 'all' || invoice.status === filterStatus;
+    const matchesSearch = invoice.organizationName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         invoice.invoiceNumber.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesFilter = filterStatus === 'all' || invoice.invoiceStatus.toLowerCase() === filterStatus;
     return matchesSearch && matchesFilter;
   });
 
-  const stats = {
-    total: invoices.reduce((sum, inv) => sum + inv.amount, 0),
-    paid: invoices.filter(inv => inv.status === 'paid').reduce((sum, inv) => sum + inv.amount, 0),
-    pending: invoices.filter(inv => inv.status === 'pending').reduce((sum, inv) => sum + inv.amount, 0),
-    overdue: invoices.filter(inv => inv.status === 'overdue').length,
-  };
+  console.log('Filtered invoices:', filteredInvoices.length);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6 p-6">
       {/* Header */}
       <div>
         <h1 className="text-2xl font-bold text-slate-900">Invoice Management</h1>
@@ -131,7 +206,7 @@ const InvoiceManagement = () => {
           <CardContent className="p-6">
             <div className="text-center">
               <p className="text-sm font-medium text-slate-600">Total Revenue</p>
-              <p className="text-2xl font-bold text-slate-900">${stats.total.toLocaleString()}</p>
+              <p className="text-2xl font-bold text-slate-900">{formatCurrency(summary.totalRevenue)}</p>
             </div>
           </CardContent>
         </Card>
@@ -139,7 +214,7 @@ const InvoiceManagement = () => {
           <CardContent className="p-6">
             <div className="text-center">
               <p className="text-sm font-medium text-slate-600">Paid</p>
-              <p className="text-2xl font-bold text-green-600">${stats.paid.toLocaleString()}</p>
+              <p className="text-2xl font-bold text-green-600">{formatCurrency(summary.paidRevenue)}</p>
             </div>
           </CardContent>
         </Card>
@@ -147,7 +222,7 @@ const InvoiceManagement = () => {
           <CardContent className="p-6">
             <div className="text-center">
               <p className="text-sm font-medium text-slate-600">Pending</p>
-              <p className="text-2xl font-bold text-blue-600">${stats.pending.toLocaleString()}</p>
+              <p className="text-2xl font-bold text-blue-600">{formatCurrency(summary.pendingRevenue)}</p>
             </div>
           </CardContent>
         </Card>
@@ -155,7 +230,7 @@ const InvoiceManagement = () => {
           <CardContent className="p-6">
             <div className="text-center">
               <p className="text-sm font-medium text-slate-600">Overdue</p>
-              <p className="text-2xl font-bold text-red-600">{stats.overdue}</p>
+              <p className="text-2xl font-bold text-red-600">{summary.totalOverdue}</p>
             </div>
           </CardContent>
         </Card>
@@ -203,7 +278,7 @@ const InvoiceManagement = () => {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Invoice ID</TableHead>
+                <TableHead>Invoice Number</TableHead>
                 <TableHead>Organization</TableHead>
                 <TableHead>Amount</TableHead>
                 <TableHead>Status</TableHead>
@@ -217,34 +292,34 @@ const InvoiceManagement = () => {
               {filteredInvoices.map((invoice) => (
                 <TableRow key={invoice.id}>
                   <TableCell>
-                    <span className="font-mono text-sm">{invoice.id}</span>
+                    <span className="font-mono text-sm">{invoice.invoiceNumber}</span>
                   </TableCell>
                   <TableCell>
                     <div>
-                      <div className="font-medium">{invoice.organization}</div>
-                      <div className="text-sm text-slate-500">{invoice.plan} Plan</div>
+                      <div className="font-medium">{invoice.organizationName}</div>
+                      <div className="text-sm text-slate-500">{invoice.planDetails.planName} Plan</div>
                     </div>
                   </TableCell>
                   <TableCell>
-                    <span className="font-medium">${invoice.amount.toLocaleString()}</span>
+                    <span className="font-medium">{formatCurrency(invoice.amount)}</span>
                   </TableCell>
                   <TableCell>
-                    {getStatusBadge(invoice.status)}
+                    {getStatusBadge(invoice.invoiceStatus)}
                   </TableCell>
                   <TableCell>
-                    <span className="text-sm">{invoice.issueDate}</span>
+                    <span className="text-sm">{formatDate(invoice.issueDate)}</span>
                   </TableCell>
                   <TableCell>
                     <span className={`text-sm ${
-                      invoice.status === 'overdue' ? 'text-red-600 font-medium' : ''
+                      invoice.invoiceStatus === 'overdue' ? 'text-red-600 font-medium' : ''
                     }`}>
-                      {invoice.dueDate}
+                      {formatDate(invoice.dueDate)}
                     </span>
                   </TableCell>
                   <TableCell>
                     <div className="text-sm text-slate-600">
-                      <div>{invoice.branches} branches</div>
-                      <div>{invoice.terminals} terminals</div>
+                      <div>{invoice.planDetails.totalBranches} branches</div>
+                      <div>{invoice.planDetails.planName}</div>
                     </div>
                   </TableCell>
                   <TableCell>
@@ -259,21 +334,78 @@ const InvoiceManagement = () => {
                           <Eye className="mr-2 h-4 w-4" />
                           View Details
                         </DropdownMenuItem>
-                        <DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => handleDownloadPDF(invoice.id)}
+                          disabled={downloadPDFMutation.isPending}
+                        >
                           <Download className="mr-2 h-4 w-4" />
-                          Download PDF
+                          {downloadPDFMutation.isPending ? 'Downloading...' : 'Download PDF'}
                         </DropdownMenuItem>
-                        {invoice.status === 'pending' && (
-                          <DropdownMenuItem>
-                            <Send className="mr-2 h-4 w-4" />
-                            Send Reminder
-                          </DropdownMenuItem>
+                        {invoice.invoiceStatus === 'pending' && (
+                          <>
+                            <DropdownMenuItem>
+                              <Send className="mr-2 h-4 w-4" />
+                              Send Reminder
+                            </DropdownMenuItem>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                                  <CheckCircle className="mr-2 h-4 w-4" />
+                                  Mark as Paid
+                                </DropdownMenuItem>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Mark Invoice as Paid</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Are you sure you want to mark invoice {invoice.invoiceNumber} as paid?
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() => handleStatusUpdate(invoice.id, 'paid')}
+                                    disabled={updateStatusMutation.isPending}
+                                  >
+                                    {updateStatusMutation.isPending ? 'Updating...' : 'Mark as Paid'}
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </>
                         )}
-                        {(invoice.status === 'failed' || invoice.status === 'overdue') && (
-                          <DropdownMenuItem>
-                            <RefreshCw className="mr-2 h-4 w-4" />
-                            Retry Payment
-                          </DropdownMenuItem>
+                        {(invoice.invoiceStatus === 'failed' || invoice.invoiceStatus === 'overdue') && (
+                          <>
+                            <DropdownMenuItem>
+                              <RefreshCw className="mr-2 h-4 w-4" />
+                              Retry Payment
+                            </DropdownMenuItem>
+                            <AlertDialog>
+                              <AlertDialogTrigger asChild>
+                                <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                                  <CheckCircle className="mr-2 h-4 w-4" />
+                                  Mark as Paid
+                                </DropdownMenuItem>
+                              </AlertDialogTrigger>
+                              <AlertDialogContent>
+                                <AlertDialogHeader>
+                                  <AlertDialogTitle>Mark Invoice as Paid</AlertDialogTitle>
+                                  <AlertDialogDescription>
+                                    Are you sure you want to mark invoice {invoice.invoiceNumber} as paid?
+                                  </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                  <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                  <AlertDialogAction
+                                    onClick={() => handleStatusUpdate(invoice.id, 'paid')}
+                                    disabled={updateStatusMutation.isPending}
+                                  >
+                                    {updateStatusMutation.isPending ? 'Updating...' : 'Mark as Paid'}
+                                  </AlertDialogAction>
+                                </AlertDialogFooter>
+                              </AlertDialogContent>
+                            </AlertDialog>
+                          </>
                         )}
                       </DropdownMenuContent>
                     </DropdownMenu>

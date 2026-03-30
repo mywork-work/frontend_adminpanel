@@ -1,4 +1,3 @@
-
 import { Badge } from '@/components/ui/badge';
 import { 
   Building2, 
@@ -10,7 +9,8 @@ import {
   Ban,
   CheckCircle,
   XCircle,
-  Settings
+  Settings,
+  Loader2
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -31,6 +31,7 @@ interface OrganizationCardProps {
   onStatusChange: (orgId: number, newStatus: string, actionName: string) => void;
   onPlanChange: (orgId: number, newPlan: string) => void;
   onViewDetails: (orgId: number) => void;
+  isUpdatingPlan?: boolean;
 }
 
 export const OrganizationCard = ({ 
@@ -38,7 +39,8 @@ export const OrganizationCard = ({
   availablePlans, 
   onStatusChange, 
   onPlanChange, 
-  onViewDetails 
+  onViewDetails,
+  isUpdatingPlan = false
 }: OrganizationCardProps) => {
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -86,7 +88,12 @@ export const OrganizationCard = ({
         </div>
       </td>
       <td className="p-4 align-middle">
-        {getPlanBadge(org.plan)}
+        <div className="flex items-center gap-2">
+          {getPlanBadge(org.plan)}
+          {isUpdatingPlan && (
+            <Loader2 className="h-3 w-3 animate-spin text-amber-600" />
+          )}
+        </div>
       </td>
       <td className="p-4 align-middle">
         <div className="flex items-center">
@@ -114,8 +121,12 @@ export const OrganizationCard = ({
       <td className="p-4 align-middle w-12">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="sm">
-              <MoreHorizontal className="h-4 w-4" />
+            <Button variant="ghost" size="sm" disabled={isUpdatingPlan}>
+              {isUpdatingPlan ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <MoreHorizontal className="h-4 w-4" />
+              )}
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="bg-white">
@@ -127,23 +138,27 @@ export const OrganizationCard = ({
             <DropdownMenuSeparator />
             
             <DropdownMenuSub>
-              <DropdownMenuSubTrigger>
+              <DropdownMenuSubTrigger disabled={isUpdatingPlan}>
                 <Settings className="mr-2 h-4 w-4" />
                 Change Plan
+                {isUpdatingPlan && (
+                  <Loader2 className="ml-2 h-3 w-3 animate-spin" />
+                )}
               </DropdownMenuSubTrigger>
               <DropdownMenuSubContent className="bg-white">
                 {availablePlans.map((plan) => (
                   <DropdownMenuItem
                     key={plan.id}
                     onClick={() => onPlanChange(org.id, plan.id)}
-                    disabled={plan.name === org.plan}
+                    disabled={plan.name === org.plan || isUpdatingPlan}
                   >
                     <div className="flex flex-col">
                       <span className={plan.name === org.plan ? 'font-medium' : ''}>
                         {plan.name}
+                        {plan.name === org.plan && ' (Current)'}
                       </span>
                       <span className="text-xs text-slate-500">
-                        ${plan.price}/month
+                        {plan.price}/month
                       </span>
                     </div>
                   </DropdownMenuItem>
@@ -154,13 +169,13 @@ export const OrganizationCard = ({
             <DropdownMenuSeparator />
 
             {org.status === 'active' && (
-              <DropdownMenuItem onClick={handleDeactivate}>
+              <DropdownMenuItem onClick={handleDeactivate} disabled={isUpdatingPlan}>
                 <Ban className="mr-2 h-4 w-4" />
                 Deactivate
               </DropdownMenuItem>
             )}
             {(org.status === 'expired' || org.status === 'expiring') && (
-              <DropdownMenuItem onClick={handleActivate}>
+              <DropdownMenuItem onClick={handleActivate} disabled={isUpdatingPlan}>
                 <CheckCircle className="mr-2 h-4 w-4" />
                 Activate
               </DropdownMenuItem>
@@ -169,13 +184,14 @@ export const OrganizationCard = ({
               <DropdownMenuItem 
                 onClick={handleBlock}
                 className="text-red-600"
+                disabled={isUpdatingPlan}
               >
                 <XCircle className="mr-2 h-4 w-4" />
                 Block Access
               </DropdownMenuItem>
             )}
             {org.status === 'blocked' && (
-              <DropdownMenuItem onClick={handleUnblock}>
+              <DropdownMenuItem onClick={handleUnblock} disabled={isUpdatingPlan}>
                 <CheckCircle className="mr-2 h-4 w-4" />
                 Unblock Access
               </DropdownMenuItem>

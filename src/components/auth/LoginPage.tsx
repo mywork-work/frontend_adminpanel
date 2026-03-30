@@ -1,19 +1,25 @@
-
-import { useState } from 'react';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Crown, LogIn } from 'lucide-react';
-import { useToast } from '@/hooks/use-toast';
+import { useState } from "react";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Crown, LogIn } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import { authAPI } from "@/services/api";
 
 interface LoginPageProps {
   onLogin: (userData: any) => void;
 }
 
 const LoginPage = ({ onLogin }: LoginPageProps) => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [userName, setUserName] = useState("");
+  const [password, setPassword] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
 
@@ -21,29 +27,36 @@ const LoginPage = ({ onLogin }: LoginPageProps) => {
     e.preventDefault();
     setIsLoading(true);
 
-    // Mock authentication - replace with actual auth logic
-    if (email === 'admin@epos.com' && password === 'admin123') {
-      setTimeout(() => {
-        onLogin({
-          name: 'Super Admin',
-          email: 'admin@epos.com',
-          role: 'super_admin'
-        });
-        toast({
-          title: "Login Successful",
-          description: "Welcome to the Crown Control Center",
-        });
-        setIsLoading(false);
-      }, 1000);
-    } else {
-      setTimeout(() => {
-        toast({
-          title: "Login Failed",
-          description: "Invalid credentials. Use admin@epos.com / admin123",
-          variant: "destructive",
-        });
-        setIsLoading(false);
-      }, 1000);
+    try {
+      const data = await authAPI.login({ userName, password });
+
+      // Save token to localStorage with the correct key
+      if (data.accessToken) {
+        localStorage.setItem("authToken", data.accessToken);
+      }
+
+      // Call onLogin with user data
+      onLogin({
+        name: data.user?.userName || userName,
+        email: data.user?.email || "",
+        role: "admin",
+        token: data.accessToken,
+      });
+
+      toast({
+        title: "Login Successful",
+        description: "Welcome to the Crown Control Center",
+      });
+    } catch (error) {
+      console.error("Login error:", error);
+      toast({
+        title: "Login Failed",
+        description:
+          error instanceof Error ? error.message : "Invalid credentials",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoading(false);
     }
   };
 
@@ -52,21 +65,27 @@ const LoginPage = ({ onLogin }: LoginPageProps) => {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <div className="flex justify-center mb-4">
-            <Crown className="h-12 w-12 text-amber-500" />
+            <img
+              src="/maalik_logo-1.png"
+              alt="Maalik Logo"
+              className="h-16 w-auto object-contain"
+            />
           </div>
-          <CardTitle className="text-2xl font-bold text-slate-800">Crown Control Center</CardTitle>
+          <CardTitle className="text-2xl font-bold text-slate-800">
+            Crown Control Center
+          </CardTitle>
           <CardDescription>Super Admin Access Portal</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleLogin} className="space-y-4">
             <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
+              <Label htmlFor="userName">Username</Label>
               <Input
-                id="email"
-                type="email"
-                placeholder="admin@epos.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                id="userName"
+                type="text"
+                placeholder="Enter your username"
+                value={userName}
+                onChange={(e) => setUserName(e.target.value)}
                 required
               />
             </div>
@@ -81,9 +100,9 @@ const LoginPage = ({ onLogin }: LoginPageProps) => {
                 required
               />
             </div>
-            <Button 
-              type="submit" 
-              className="w-full bg-amber-600 hover:bg-amber-700" 
+            <Button
+              type="submit"
+              className="w-full bg-amber-600 hover:bg-amber-700"
               disabled={isLoading}
             >
               {isLoading ? (
@@ -99,9 +118,6 @@ const LoginPage = ({ onLogin }: LoginPageProps) => {
               )}
             </Button>
           </form>
-          <div className="mt-4 text-center text-sm text-slate-600">
-            Demo credentials: admin@epos.com / admin123
-          </div>
         </CardContent>
       </Card>
     </div>
